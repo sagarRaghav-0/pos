@@ -1,0 +1,144 @@
+@import "tailwindcss";
+
+/* ================================
+   GLOBAL DESIGN SYSTEM
+================================ */
+
+@theme {
+  /* Brand Colors */
+
+  --color-cream: #FFF8EE;
+  --color-tomato: #D62828;
+  --color-charcoal: #242424;
+  --color-golden: #FFB703;
+  --color-basil: #386641;
+
+  /* Extended Colors */
+
+  --color-tomato-dark: #B91C1C;
+  --color-tomato-light: #FDECEC;
+
+  --color-cream-dark: #F5EBDB;
+
+  --color-charcoal-light: #363636;
+
+  --color-basil-light: #E8F3EA;
+
+  --color-golden-light: #FFF3D1;
+
+  /* Interface Colors */
+
+  --color-muted: #6B6B6B;
+  --color-border: #E8E1D8;
+  --color-surface: #FFFFFF;
+
+  /* Border Radius */
+
+  --radius-card: 16px;
+  --radius-button: 12px;
+  --radius-input: 10px;
+
+  /* Shadows */
+
+  --shadow-card: 0px 4px 20px rgba(36, 36, 36, 0.05);
+
+  --shadow-dropdown: 0px 8px 30px rgba(36, 36, 36, 0.1);
+
+  --shadow-button: 0px 4px 12px rgba(214, 40, 40, 0.15);
+}
+
+/* ================================
+   FONT UTILITIES
+================================ */
+
+@utility font-anton {
+  font-family: var(--font-anton), sans-serif;
+}
+
+@utility font-nunito {
+  font-family: var(--font-nunito), sans-serif;
+}
+
+@utility font-outfit {
+  font-family: var(--font-outfit), sans-serif;
+}
+
+/* ================================
+   GLOBAL BASE STYLES
+================================ */
+
+@layer base {
+
+  body {
+    background-color: var(--color-cream);
+    color: var(--color-charcoal);
+    font-family: var(--font-nunito), sans-serif;
+    min-height: 100vh;
+  }
+
+  h1,
+  h2 {
+    font-family: var(--font-anton), sans-serif;
+    font-weight: 400;
+    letter-spacing: 0.02em;
+  }
+
+  button {
+    font-family: var(--font-outfit), sans-serif;
+    font-weight: 700;
+  }
+
+  button:not(:disabled),
+  select:not(:disabled) {
+    cursor: pointer;
+  }
+
+  button:disabled {
+    cursor: not-allowed;
+  }
+
+  input,
+  textarea,
+  select {
+    font-family: var(--font-nunito), sans-serif;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-tomato);
+    outline-offset: 3px;
+  }
+
+  ::selection {
+    background-color: var(--color-tomato);
+    color: white;
+  }
+}
+
+/* ================================
+   CUSTOM SCROLLBAR
+================================ */
+
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #C8BEB2;
+  border-radius: 20px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #A99C8E;
+}
+
+@supports (scrollbar-width: thin) {
+  html {
+    scrollbar-width: thin;
+    scrollbar-color: #C8BEB2 transparent;
+  }
+}
