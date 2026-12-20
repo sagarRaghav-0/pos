@@ -4,11 +4,14 @@ import "dotenv/config";
 import express from "express";
 import { connectDB } from "./config/db";
 import { requireAuth } from "./middlewares/auth.middleware";
+import { addonGroupRoutes } from "./routes/addonGroup.routes";
 import { categoryRoutes } from "./routes/category.routes";
 import { onboarding } from "./routes/onboarding";
 import { outletRoutes } from "./routes/outlet.routes";
 import { outletPrices } from "./routes/outletPrices.routes";
 import { productRoutes } from "./routes/product.routes";
+
+
 const app = express();
 
 const PORT = process.env.PORT || 5000;
@@ -96,4 +99,9 @@ startServer();
 app.use(
     "/api/outlets/:outletId/price-summary",
     outletPrices
+);
+
+app.use(
+    "/api/outlets/:outletId/addon-groups",
+    addonGroupRoutes
 );

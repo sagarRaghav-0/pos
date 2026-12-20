@@ -36,6 +36,8 @@ import type { Product } from "@/types/product";
 import CategoryForm from "./CategoryForm";
 import CategoryStatusDialog from "./CategoryStatusDialog";
 import ProductForm from "./ProductForm";
+import AddonList from "./AddonList";
+import { ListPlus as AddonTabIcon } from "lucide-react";
 import ProductList from "./ProductList";
 import ProductStatusDialog from "./ProductStatusDialog";
 
@@ -53,7 +55,7 @@ type MenuContentProps = {
 
 // Available menu tabs
 
-type MenuTab = "categories" | "products";
+type MenuTab = "categories" | "products" | "addons";
 
 // Available category filters
 
@@ -448,64 +450,22 @@ export default function MenuContent({
                 "
             >
 
-                <div
-                    className="
-                        inline-flex items-center gap-1
-                        rounded-button
-                        border border-border
-                        bg-white p-1.5
-                        shadow-card
-                    "
-                >
-
-                    {/* Categories Tab */}
-
-                    <button
-                        type="button"
-                        aria-pressed={activeTab === "categories"}
-                        onClick={() => setActiveTab("categories")}
-                        className={cn(
-                            "flex cursor-pointer items-center gap-2",
-                            "rounded-lg px-4 py-2.5",
-                            "font-outfit text-sm font-bold",
-                            "transition-all duration-200",
-
-                            activeTab === "categories"
-                                ? "bg-tomato text-white shadow-button"
-                                : "text-muted hover:bg-cream hover:text-charcoal"
-                        )}
-                    >
-
-                        <Layers3 size={18} />
-
-                        Categories
-
-                    </button>
-
-                    {/* Products Tab */}
-
-                    <button
-                        type="button"
-                        aria-pressed={activeTab === "products"}
-                        onClick={() => setActiveTab("products")}
-                        className={cn(
-                            "flex cursor-pointer items-center gap-2",
-                            "rounded-lg px-4 py-2.5",
-                            "font-outfit text-sm font-bold",
-                            "transition-all duration-200",
-
-                            activeTab === "products"
-                                ? "bg-tomato text-white shadow-button"
-                                : "text-muted hover:bg-cream hover:text-charcoal"
-                        )}
-                    >
-
-                        <Package size={18} />
-
-                        Products
-
-                    </button>
-
+                <div className="grid w-full grid-cols-3 gap-1 rounded-button border border-border bg-white p-1 shadow-card sm:inline-flex sm:w-auto sm:p-1.5">
+                    {([
+                        ["categories", "Categories", Layers3],
+                        ["products", "Products", Package],
+                        ["addons", "Add-ons", AddonTabIcon],
+                    ] as const).map(([tab, label, Icon]) => (
+                        <button key={tab} type="button" aria-pressed={activeTab === tab}
+                            onClick={() => setActiveTab(tab)}
+                            className={cn(
+                                "flex min-h-11 min-w-0 cursor-pointer items-center justify-center gap-2 rounded-lg px-1 font-outfit text-xs font-bold transition-colors sm:px-4 sm:text-sm",
+                                activeTab === tab ? "bg-tomato text-white shadow-button" : "text-muted hover:bg-cream hover:text-charcoal"
+                            )}>
+                            <Icon size={18} className="hidden sm:block" aria-hidden="true" />
+                            {label}
+                        </button>
+                    ))}
                 </div>
 
                 {/* Category Action Buttons */}
@@ -1127,6 +1087,8 @@ export default function MenuContent({
             )}
 
             {/* Wait for categories so product names and forms have the right options. */}
+            {activeTab === "addons" && <AddonList key={outletId} outletId={outletId} />}
+
             {activeTab === "products" && (
                 loading ? (
                     <div role="status" className="flex items-center justify-center gap-3 rounded-card bg-white py-16 text-muted shadow-card">
