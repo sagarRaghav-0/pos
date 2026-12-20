@@ -14,7 +14,7 @@ import { productRoutes } from "./routes/product.routes";
 
 const app = express();
 
-const PORT = process.env.PORT || 5000;
+const PORT = Number(process.env.PORT) || 5000;
 
 const FRONTEND_URL =
     process.env.FRONTEND_URL || "http://localhost:3000";
@@ -76,23 +76,6 @@ app.get("/api/me", (req, res) => {
     });
 });
 
-// Start server
-const startServer = async () => {
-    try {
-        await connectDB();
-
-        app.listen(PORT, () => {
-            console.log(
-                `Pizza Cafe server running on port ${PORT}`
-            );
-        });
-    } catch (error) {
-        console.error("Server startup failed:", error);
-        process.exit(1);
-    }
-};
-
-startServer();
 
 // Batch outlet pricing and availability
 
@@ -105,3 +88,22 @@ app.use(
     "/api/outlets/:outletId/addon-groups",
     addonGroupRoutes
 );
+
+
+// Start server
+const startServer = async () => {
+    try {
+        await connectDB();
+
+        app.listen(PORT, "0.0.0.0", () => {
+            console.log(
+                `Pizza Cafe server running on port ${PORT}`
+            );
+        });
+    } catch (error) {
+        console.error("Server startup failed:", error);
+        process.exit(1);
+    }
+};
+
+startServer();
