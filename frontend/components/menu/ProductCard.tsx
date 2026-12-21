@@ -341,7 +341,7 @@ export default function ProductCard({
                     title={product.name}
                     className="
                         line-clamp-2
-                        break-words
+                        wrap-break-word
                         font-outfit
                         text-xl font-bold
                         leading-tight
@@ -357,7 +357,7 @@ export default function ProductCard({
                     className="
                         mt-2 line-clamp-2
                         min-h-10
-                        break-words
+                        wrap-break-word
                         font-nunito
                         text-sm leading-5
                         text-muted
@@ -391,7 +391,7 @@ export default function ProductCard({
                                 "border px-2.5 py-1",
                                 "font-nunito",
                                 "text-xs font-bold",
-                                "max-w-full break-words",
+                                "max-w-full wrap-break-word",
 
                                 variant.isActive
                                     ? "border-border bg-cream text-charcoal"
@@ -430,7 +430,7 @@ export default function ProductCard({
                             <span className="font-nunito text-sm font-semibold text-muted">
                                 Central price
                             </span>
-                            <span className="min-w-0 break-words font-outfit text-sm font-semibold tabular-nums text-charcoal">
+                            <span className="min-w-0 wrap-break-word font-outfit text-sm font-semibold tabular-nums text-charcoal">
                                 {activeVariants.length ? priceRange : "—"}
                             </span>
                         </div>

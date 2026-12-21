@@ -267,7 +267,7 @@ export default function CategoryStatusDialog({
 
                     <p
                         className="
-                            mt-1 break-words
+                            mt-1 wrap-break-word
                             font-outfit
                             text-xl font-bold
                             text-charcoal

@@ -313,7 +313,7 @@ export default function ProductStatusDialog({
 
                         <h3
                             className="
-                                break-words
+                                wrap-break-word
                                 font-outfit
                                 text-lg font-bold
                                 text-charcoal

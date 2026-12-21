@@ -1,0 +1,220 @@
+"use client";
+
+import { useAuth } from "@clerk/nextjs";
+import { Coffee, Minus, Pencil, Pizza, Plus, Search, ShoppingBag, Store, Trash2, Utensils, X } from "lucide-react";
+import Image from "next/image";
+import { useEffect, useRef, useState } from "react";
+import { addLine, changePortion, editLine, loadMenu, makeLine, money, total, type Choices, type Line, type Menu, type Product } from "./menu";
+import s from "./PosContent.module.css";
+
+type Props = { outletId: string; outletName: string };
+
+function Picture({ product }: { product: Product }) {
+    const [failed, setFailed] = useState(false);
+    const Icon = /pizza/i.test(product.name) ? Pizza : /coffee|tea|shake/i.test(product.name) ? Coffee : Utensils;
+    const url = product.imageUrl;
+    return <div className={s.photo}>
+        {!failed && url && /^(https?:\/\/|\/(?!\/))/i.test(url)
+            ? <Image src={url} alt="" fill unoptimized sizes="260px" style={{ objectFit: "cover" }} onError={() => setFailed(true)} />
+            : <Icon size={52} strokeWidth={1.4} aria-hidden />}
+        <span data-food={product.foodType}>{product.foodType.replace("_", "-")}</span>
+    </div>;
+}
+
+type Selection = { product: Product; original?: Line };
+function Options({ product, original, close, add }: Selection & {
+    close: () => void; add: (line: Line, single: boolean) => void;
+}) {
+    const ref = useRef<HTMLDialogElement>(null);
+    const [size, setSize] = useState(original?.variantId ?? (product.variants.length === 1 ? product.variants[0]?.variantId ?? "" : ""));
+    const [picks, setPicks] = useState<Choices>(original?.choices ?? {});
+    const [single, setSingle] = useState(false);
+    const [quantity, setQuantity] = useState(original?.quantity ?? 1);
+    const units = single ? 1 : quantity;
+    const line = makeLine(product, size, picks);
+    useEffect(() => {
+        const dialog = ref.current;
+        dialog?.showModal();
+        return () => dialog?.close();
+    }, []);
+    return <dialog ref={ref} className={s.dialog} aria-labelledby="pos-product" onCancel={close}>
+        <div className={s.sheet}>
+            <header className={s.row}><h2 id="pos-product" className="font-anton text-2xl">{original && "Edit · "}{product.name}</h2>
+                <button type="button" onClick={close} aria-label="Close" className={s.icon}><X size={20} /></button></header>
+            <div className={s.scroll}>
+                {original && original.quantity > 1 && <fieldset>
+                    <legend>Apply changes to</legend>
+                    <label><input type="radio" name="scope" checked={!single} onChange={() => setSingle(false)} />
+                        Entire row ({original.quantity} items)</label>
+                    <label><input type="radio" name="scope" checked={single} onChange={() => setSingle(true)} />
+                        One item only</label>
+                </fieldset>}
+                <fieldset><legend>Choose a size</legend>
+                    {product.variants.map(v => <label key={v.variantId}>
+                        <input type="radio" name="size" checked={size === v.variantId} onChange={() => setSize(v.variantId)} />
+                        <span>{v.name}</span><b>{money(v.pricePaise)}</b></label>)}
+                </fieldset>
+                {product.addonGroups.map(g => {
+                    const id = g.addonGroupId;
+                    const selected = picks[id] ?? {};
+                    const distinct = Object.keys(selected).length;
+                    return <fieldset key={id}><legend>{g.name}</legend>
+                        <p>{g.minSelections ? "Minimum " + g.minSelections : "Optional"} · {distinct} of {g.maxSelections} types selected</p>
+                        <p>Adjust portions per item with − and +.</p>
+                        {g.options.map(o => {
+                            const n = selected[o.optionId] ?? 0;
+                            const locked = n === 0 && distinct >= g.maxSelections;
+                            const adjust = (delta: number) => setPicks(old => changePortion(old, g, o.optionId, delta));
+                            return <div key={o.optionId} className={s.portion} data-picked={n > 0}>
+                                <label>
+                                    <input type="checkbox" checked={n > 0} disabled={locked}
+                                        onChange={() => adjust(n ? -n : 1)} />
+                                    <span>{o.name} <small>{o.foodType.replace("_", "-")}</small>
+                                        <span className={s.cost}>{o.pricePaise === 0 ? "Free" : money(o.pricePaise) + " each"}
+                                            {n > 1 && o.pricePaise > 0 && <strong> · +{money(o.pricePaise * n)}</strong>}
+                                        </span>
+                                    </span>
+                                </label>
+                                <div className={s.steps} role="group" aria-label={o.name + " portions per item"}>
+                                    <button type="button" className={s.icon} disabled={!n} aria-label={"Less " + o.name}
+                                        onClick={() => adjust(-1)}><Minus size={16} /></button>
+                                    <output aria-label={o.name + " quantity"}>{n}</output>
+                                    <button type="button" className={s.icon} disabled={locked} aria-label={"More " + o.name}
+                                        onClick={() => adjust(1)}><Plus size={16} /></button>
+                                </div>
+                            </div>;
+                        })}
+                    </fieldset>;
+                })}
+            </div>
+            <footer>
+                {original && !single && <div className={s.quantity}>
+                    Item quantity
+                    <button className={s.icon} type="button" disabled={quantity <= 1} aria-label="Decrease quantity"
+                        onClick={() => setQuantity(n => Math.max(1, n - 1))}><Minus size={16} /></button>
+                    <b>{quantity}</b>
+                    <button className={s.icon} type="button" aria-label="Increase quantity"
+                        onClick={() => setQuantity(n => n + 1)}><Plus size={16} /></button>
+                </div>}
+                <div className={s.saveRow}>
+                    {original && <button type="button" className={s.edit} onClick={close}>Cancel</button>}
+                    <button className={s.primary} type="button"
+                        disabled={!line || (original?.key === line.key && (single || original?.quantity === units))}
+                        onClick={() => line && add({ ...line, quantity: units }, single)}>
+                        {line ? (original ? "Save changes" : "Add to order") + " · " + money(line.unit * units)
+                            : !size ? "Choose a size" : "Complete required selections"}
+                    </button>
+                </div>
+            </footer>
+        </div>
+    </dialog>;
+}
+
+function Billing({ menu, outletName }: { menu: Menu; outletName: string }) {
+    const [category, setCategory] = useState("");
+    const [search, setSearch] = useState("");
+    const [selection, setSelection] = useState<Selection | null>(null);
+    const [cart, setCart] = useState<Line[]>([]);
+    const order = useRef<HTMLElement>(null);
+    const visible = menu.products.filter(p => (!category || category === p.categoryId) &&
+        p.name.toLowerCase().includes(search.trim().toLowerCase()));
+    const count = cart.reduce((n, row) => n + row.quantity, 0);
+    function add(item: Line, single = false) {
+        const original = selection?.original;
+        setCart(old => original ? editLine(old, original, item, single) : addLine(old, item));
+        setSelection(null);
+    }
+    function change(key: string, delta: number) {
+        setCart(old => old.map(r => r.key === key ? { ...r, quantity: r.quantity + delta } : r).filter(r => r.quantity > 0));
+    }
+    return <div className={s.root}>
+        <div className={s.layout}>
+            <section className={s.catalog} aria-label="Products">
+                <div className={s.row}>
+                    <h2 className="font-anton text-2xl">Order menu</h2>
+                    <span className={s.branch}><Store size={16} />{outletName}</span>
+                </div>
+                <label className={s.search}><Search size={19} />
+                    <input aria-label="Search products" type="search" placeholder="Search products…" value={search} onChange={e => setSearch(e.target.value)} />
+                </label>
+                <div className={s.tabs}>
+                    {[{ categoryId: "", name: "All" }, ...menu.categories].map(c =>
+                        <button key={c.categoryId} type="button" aria-pressed={category === c.categoryId}
+                            onClick={() => setCategory(c.categoryId)}>{c.name}</button>)}
+                </div>
+                {!visible.length && <p role="status">{menu.products.length ? "No matching products." : "No products available at this outlet."}</p>}
+                <div className={s.grid}>
+                    {visible.map(p => {
+                        const prices = p.variants.map(v => v.pricePaise);
+                        const min = Math.min(...prices);
+                        return <button type="button" className={s.card} key={p.productId} onClick={() => {
+                            if (p.variants.length === 1 && !p.addonGroups.length) {
+                                const item = makeLine(p, p.variants[0]?.variantId ?? "", {});
+                                if (item) add(item);
+                            } else setSelection({ product: p });
+                        }}>
+                            <Picture product={p} />
+                            <strong>{p.name}</strong>
+                            <small>{p.variants.length === 1 ? p.variants[0]?.name : p.variants.length + " sizes"}{p.addonGroups.length > 0 && " · Add-ons"}</small>
+                            <span className={s.price}>{min !== Math.max(...prices) && "From "}{money(min)}<Plus size={28} /></span>
+                        </button>;
+                    })}
+                </div>
+            </section>
+            <aside ref={order} className={s.order} aria-label="Current order">
+                <div className={s.row}><h2 className="font-anton text-2xl">Current order</h2>
+                    <span className={s.count} aria-live="polite">{count} {count === 1 ? "item" : "items"}</span></div>
+                {!cart.length && <div className={s.empty}><ShoppingBag size={40} strokeWidth={1.4} />
+                    <strong>Your order is empty</strong><p>Choose a product to get started.</p></div>}
+                <ul>{cart.map(item => <li key={item.key}>
+                    <div className={s.row}><strong>{item.name}</strong><b>{money(item.unit * item.quantity)}</b></div>
+                    <p>{item.detail}</p>
+                    <div className={s.actions}>
+                        <button type="button" className={s.icon} aria-label={"Decrease " + item.name} onClick={() => change(item.key, -1)}><Minus size={16} /></button>
+                        <b>{item.quantity}</b>
+                        <button type="button" className={s.icon} aria-label={"Increase " + item.name} onClick={() => change(item.key, 1)}><Plus size={16} /></button>
+                        <button type="button" className={s.edit} aria-haspopup="dialog"
+                            aria-label={"Edit " + item.name + " " + item.detail} onClick={() => {
+                                const product = menu.products.find(p => p.productId === item.productId);
+                                if (product) setSelection({ product, original: item });
+                            }}><Pencil size={15} /> Edit</button>
+                        <button type="button" className={s.icon} aria-label={"Remove " + item.name} onClick={() => change(item.key, -item.quantity)}><Trash2 size={16} /></button>
+                    </div>
+                </li>)}</ul>
+                <div className={s.summary}><div className={s.row}><strong>Subtotal</strong><b>{money(total(cart))}</b></div>
+                    <p>Draft only. Leaving this page or switching branches clears the order.</p></div>
+            </aside>
+        </div>
+        {count > 0 && <button type="button" className={s.jump} onClick={() => order.current?.scrollIntoView({ block: "center" })}>
+            <ShoppingBag size={18} /> View order ({count}) · {money(total(cart))}
+        </button>}
+        {selection && <Options {...selection} add={add} close={() => setSelection(null)} />}
+    </div>;
+}
+
+function Session({ outletId, outletName }: Props) {
+    const { getToken, isLoaded, isSignedIn } = useAuth();
+    const token = useRef(getToken);
+    const [attempt, setAttempt] = useState(0);
+    const [menu, setMenu] = useState<Menu | null>(null);
+    const [error, setError] = useState("");
+    useEffect(() => { token.current = getToken; }, [getToken]);
+    useEffect(() => {
+        if (!isLoaded || !isSignedIn) return;
+        const ctrl = new AbortController();
+        loadMenu(outletId, () => token.current(), ctrl.signal)
+            .then(data => { if (!ctrl.signal.aborted) setMenu(data); })
+            .catch(err => { if (!ctrl.signal.aborted) setError(err instanceof Error ? err.message : "Could not load menu."); });
+        return () => ctrl.abort();
+    }, [outletId, attempt, isLoaded, isSignedIn]);
+    if (isLoaded && !isSignedIn) return <p>Please sign in to start billing.</p>;
+    if (error) return <div role="alert" className="rounded-card bg-white p-5">{error}
+        <button type="button" className="ml-3 font-bold text-tomato underline" onClick={() => { setError(""); setAttempt(x => x + 1); }}>Retry</button></div>;
+    if (!menu) return <p role="status">Loading the menu for {outletName}…</p>;
+    return <Billing menu={menu} outletName={outletName} />;
+}
+
+export default function PosContent(props: Props) {
+    const { userId } = useAuth();
+    return <Session key={JSON.stringify([userId, props.outletId])} {...props} />;
+}

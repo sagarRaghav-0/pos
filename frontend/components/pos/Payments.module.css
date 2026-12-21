@@ -1,0 +1,12 @@
+.launch,.box button{padding:.65rem .9rem;border:1px solid #dedad6;border-radius:.75rem;background:white;color:#242424;font-weight:750;cursor:pointer}
+.launch{margin:.5rem 0;color:#b32020}
+.box{margin:auto;width:min(94vw,28rem);max-height:90dvh;overflow:auto;background:#fff8ee;color:#242424;padding:1.1rem;border-radius:1.2rem;box-shadow:0 16px 60px #0003}
+.box::backdrop{background:#20171099}
+.box header,.box nav{display:flex;align-items:center;gap:.4rem;flex-wrap:wrap;justify-content:space-between;margin-bottom:.9rem}
+.box button[aria-pressed=true],.box .primary{background:#c72222;color:white;border-color:#c72222}
+.box button:disabled{opacity:.5;cursor:default}
+.box pre,.box input,.box .item,.box .primary{display:block;width:100%;margin:.65rem 0}
+.box pre,.box input{background:white;white-space:pre-wrap;overflow-wrap:anywhere;font-size:.95rem;padding:1rem;border:1px solid #e6ded6;border-radius:.8rem}
+.box .item{text-align:left}
+.box small{display:block;color:#605752}
+.box p,.box label{display:block;margin:.75rem 0}

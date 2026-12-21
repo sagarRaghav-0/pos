@@ -128,7 +128,7 @@ function OutletSummary({ data, loading, retry }: {
         <div className="mt-2 flex min-h-16 flex-wrap items-center justify-between gap-2 rounded-xl bg-cream px-3 py-2">
             <div className="min-w-0">
                 <p className="font-nunito text-xs font-bold text-muted">Outlet price</p>
-                <p className="font-outfit text-lg font-bold text-tomato tabular-nums break-words">
+                <p className="font-outfit text-lg font-bold text-tomato tabular-nums wrap-break-word">
                     {data ? outletPrice(data) : failed ? "Couldn’t load price" : "Loading…"}
                 </p>
             </div>

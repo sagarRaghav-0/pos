@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 
-import DashboardContent from "@/components/dashboard/DashboardContent";
+import SalesDashboard from "@/components/dashboard/SalesDashboard";
 import AppShell from "@/components/layout/AppShell";
 
 import {
@@ -14,6 +14,8 @@ import {
     Store,
 } from "lucide-react";
 
+import KitchenBoard from "@/components/pos/KitchenBoard";
+import PosContent from "@/components/pos/PosContent";
 import MenuContent from "@/components/menu/MenuContent";
 import {
     canAccess,
@@ -373,43 +375,23 @@ function Workspace({
                 {/* Dashboard Content */}
 
                 {area === "dashboard" && (
-                    <DashboardContent />
+                    <SalesDashboard outletId={current.outletId} outletName={[current.outlet,current.city].filter(Boolean).join(" • ")} />
                 )}
 
                 {/* POS Content */}
 
                 {area === "pos" && (
-
-                    <section className="rounded-card border border-border bg-white p-6 shadow-card">
-
-                        <h2 className="mb-3 font-anton text-2xl text-charcoal">
-                            Point of Sale
-                        </h2>
-
-                        <p className="text-muted">
-                            Billing interface coming soon.
-                        </p>
-
-                    </section>
-
+                    <PosContent
+                        outletId={current.outletId}
+                        outletName={[current.outlet, current.city].filter(Boolean).join(" • ")}
+                    />
                 )}
 
                 {/* Kitchen Content */}
 
                 {area === "kitchen" && (
-
-                    <section className="rounded-card border border-border bg-white p-6 shadow-card">
-
-                        <h2 className="mb-3 font-anton text-2xl text-charcoal">
-                            Kitchen Orders
-                        </h2>
-
-                        <p className="text-muted">
-                            Kitchen display coming soon.
-                        </p>
-
-                    </section>
-
+                    <KitchenBoard key={current.outletId} outletId={current.outletId}
+                        outletName={[current.outlet, current.city].filter(Boolean).join(" • ")} />
                 )}
 
                 {/* Menu Management Content */}

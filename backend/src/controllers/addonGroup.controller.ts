@@ -38,14 +38,14 @@ function integer(value: unknown, field: string, minimum = 0): number {
 
 // When supplied, options is the complete ordered list. Retain existing IDs
 // so a rename never loses an outlet override. New rows omit _id.
-function parseOptions(value: unknown, existing: Map<string, boolean>) {
+function parseOptions(value: unknown, existing: Map<string, boolean>, limits: Map<string, number | null>) {
     if (!Array.isArray(value) || !value.length) {
         throw new InputError("Add at least one option.");
     }
     const remaining = new Map(existing);
     const names = new Set<string>();
     const options = value.map(raw => {
-        const row = fields(raw, ["_id", "name", "foodType", "pricePaise", "isActive"]);
+        const row = fields(raw, ["_id", "name", "foodType", "pricePaise", "isActive", "maxQuantity"]);
         let id: string | undefined;
         if (row._id !== undefined) {
             if (!validId(row._id) || !remaining.delete(row._id.toLowerCase())) {
@@ -71,6 +71,9 @@ function parseOptions(value: unknown, existing: Map<string, boolean>) {
             name: label,
             foodType,
             pricePaise: integer(row.pricePaise, "pricePaise"),
+            // Omission preserves the previous limit. Explicit null clears it.
+            maxQuantity: row.maxQuantity === undefined ? (id ? limits.get(id) ?? null : null)
+                : row.maxQuantity === null ? null : integer(row.maxQuantity, "maxQuantity", 1),
             isActive: row.isActive ?? (id ? existing.get(id) : true),
         };
     });
@@ -145,10 +148,12 @@ function controller(action: Action): RequestHandler {
                 }
                 if (creating || input.options !== undefined) {
                     const existing = new Map<string, boolean>();
+                    const limits = new Map<string, number | null>();
                     for (const option of group.options) {
                         existing.set(String(option._id), option.isActive);
+                        limits.set(String(option._id), option.maxQuantity ?? null);
                     }
-                    group.set("options", parseOptions(input.options, existing));
+                    group.set("options", parseOptions(input.options, existing, limits));
                 }
             }
 

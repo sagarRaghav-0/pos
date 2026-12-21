@@ -210,7 +210,7 @@ function Editor({ outletId, outletName, productId, onClose, onSuccess, getToken 
     return (
         <dialog ref={dialog} aria-labelledby={title}
             onCancel={e => { e.preventDefault(); close(); }}
-            className="m-auto max-h-none w-[calc(100%_-_1.5rem)] max-w-2xl rounded-card bg-white p-0 font-nunito text-charcoal shadow-2xl backdrop:bg-black/50 backdrop:backdrop-blur-sm">
+            className="m-auto max-h-none w-[calc(100%-1.5rem)] max-w-2xl rounded-card bg-white p-0 font-nunito text-charcoal shadow-2xl backdrop:bg-black/50 backdrop:backdrop-blur-sm">
             <form onSubmit={save} className="flex max-h-[88dvh] flex-col">
                 <header className="flex items-start justify-between gap-3 border-b border-border p-5">
                     <div className="min-w-0">
@@ -219,7 +219,7 @@ function Editor({ outletId, outletName, productId, onClose, onSuccess, getToken 
                             <span className="truncate">{outletName || "Outlet " + outletId}</span>
                         </p>
                         <h2 id={title} className="mt-1 font-anton text-2xl">Outlet Settings</h2>
-                        <p className="break-words font-outfit text-lg font-bold">{data?.effective.name}</p>
+                        <p className="wrap-break-word font-outfit text-lg font-bold">{data?.effective.name}</p>
                     </div>
                     <button type="button" disabled={saving} aria-label="Close outlet settings"
                         className="rounded-button bg-cream p-3" onClick={close}><X size={20} /></button>
@@ -266,7 +266,7 @@ function Editor({ outletId, outletName, productId, onClose, onSuccess, getToken 
                                 return (
                                     <fieldset key={variant.variantId}
                                         className="min-w-0 rounded-card border border-border px-4 pb-2">
-                                        <legend className="max-w-full break-words px-1 font-outfit font-bold">
+                                        <legend className="max-w-full wrap-break-word px-1 font-outfit font-bold">
                                             {variant.name}
                                         </legend>
                                         <p className="mb-3 text-xs font-semibold text-muted">
@@ -285,7 +285,7 @@ function Editor({ outletId, outletName, productId, onClose, onSuccess, getToken 
                                             </label>
                                             <div className="col-span-2 text-sm text-muted sm:col-span-1">
                                                 Price after save
-                                                <p className="break-words font-outfit text-lg font-bold text-tomato">
+                                                <p className="wrap-break-word font-outfit text-lg font-bold text-tomato">
                                                     {price === undefined ? "—" : money(price ?? variant.basePricePaise)}
                                                 </p>
                                             </div>

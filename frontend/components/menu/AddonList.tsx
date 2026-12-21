@@ -2,14 +2,15 @@
 
 import { addonApi } from "@/lib/addonApi";
 import { paiseToInput, rupeesToPaise } from "@/lib/currency";
-import type { AddonAssignmentProduct, AddonAssignmentsResponse, AddonFoodType, AddonGroup } from "@/types/addon";
+import type { AddonAssignmentProduct, AddonAssignmentsResponse, AddonFoodType, AddonGroup, AddonOptionBlockReason, EffectiveOutletAddon } from "@/types/addon";
 import { useAuth } from "@clerk/nextjs";
-import { Package, Pencil, Plus, Power, RefreshCw, Search, X } from "lucide-react";
+import { Package, Pencil, Plus, Power, RefreshCw, Search, Store, X } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import AddonOutletDialog from "./AddonOutletDialog";
 
 type Editor = { kind: "create" } | { kind: "edit" | "status"; group: AddonGroup };
-type Row = { id?: string; name: string; price: string; foodType: AddonFoodType; isActive: boolean };
-const blank = (): Row => ({ name: "", price: "", foodType: "VEG", isActive: true });
+type Row = { limit: string; id?: string; name: string; price: string; foodType: AddonFoodType; isActive: boolean };
+const blank = (): Row => ({ limit: "", name: "", price: "", foodType: "VEG", isActive: true });
 const field = "block w-full min-w-0 rounded-xl border border-border bg-cream px-3 py-2.5 text-base text-charcoal focus:outline-tomato";
 const button = "inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-button border border-border bg-white px-4 text-sm font-bold hover:bg-cream disabled:opacity-50";
 const primary = "inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-button bg-tomato px-4 text-sm font-bold text-white hover:bg-tomato-dark disabled:opacity-50";
@@ -28,7 +29,12 @@ function parseOptions(rows: Row[]) {
         if (typeof pricePaise !== "number" || !Number.isSafeInteger(pricePaise) || pricePaise < 0) {
             throw Error("Invalid price for " + name + ".");
         }
-        return { name, foodType: row.foodType, isActive: row.isActive, pricePaise };
+        const raw = (row.limit ?? "").trim();
+        const maxQuantity = raw ? Number(raw) : null;
+        if (maxQuantity !== null && (!/^[0-9]+$/.test(raw) || !Number.isSafeInteger(maxQuantity) || maxQuantity < 1)) {
+            throw Error("Enter a whole number of 1 or more for " + name + " or leave its limit blank.");
+        }
+        return { name, foodType: row.foodType, isActive: row.isActive, pricePaise, maxQuantity };
     });
 }
 
@@ -40,7 +46,7 @@ function GroupDialog({ editor, outletId, close, saved }: {
     const status = editor.kind === "status";
     const dialog = useRef<HTMLDialogElement>(null);
     const [rows, setRows] = useState<Row[]>(() => group?.options.map(o => ({
-        id: o._id, name: o.name, foodType: o.foodType, price: paiseToInput(o.pricePaise), isActive: o.isActive,
+        id: o._id, name: o.name, limit: String(o.maxQuantity ?? ""), foodType: o.foodType, price: paiseToInput(o.pricePaise), isActive: o.isActive,
     })) ?? [blank()]);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState("");
@@ -98,7 +104,7 @@ function GroupDialog({ editor, outletId, close, saved }: {
     }
     return (
         <dialog ref={dialog} aria-labelledby="addon-heading" onCancel={e => { e.preventDefault(); if (!busy) close(); }}
-            className="m-auto w-[calc(100%_-_1.5rem)] max-w-2xl rounded-card bg-white text-charcoal shadow-xl backdrop:bg-black/50">
+            className="m-auto w-[calc(100%-1.5rem)] max-w-2xl rounded-card bg-white text-charcoal shadow-xl backdrop:bg-black/50">
             <form onSubmit={submit} className="flex max-h-[88dvh] flex-col">
                 <header className="flex items-center justify-between gap-2 border-b border-border p-4">
                     <div><p className="text-xs font-bold uppercase tracking-wider text-tomato">All outlets</p>
@@ -106,7 +112,7 @@ function GroupDialog({ editor, outletId, close, saved }: {
                     <button type="button" aria-label="Close" disabled={busy} onClick={close} className={button}><X size={18} /></button>
                 </header>
                 <div className="min-h-0 overflow-y-auto p-4">
-                    {status ? <p className="break-words">{verb} <strong>{group?.name}</strong> for all outlets?
+                    {status ? <p className="wrap-break-word">{verb} <strong>{group?.name}</strong> for all outlets?
                         {group?.isActive && group.minSelections > 0 && " Products that require this group may become unavailable."}</p> :
                         <fieldset disabled={busy} className="min-w-0 space-y-4 text-sm font-semibold">
                             <label className="block">Group name<input name="name" required maxLength={100} defaultValue={group?.name} className={field} /></label>
@@ -114,7 +120,7 @@ function GroupDialog({ editor, outletId, close, saved }: {
                                 <label>Minimum<input className={field} type="number" name="min" required min={0} defaultValue={group?.minSelections ?? 0} /></label>
                                 <label>Maximum<input className={field} type="number" name="max" required min={1} defaultValue={group?.maxSelections ?? 1} /></label>
                             </div>
-                            <p className="font-normal text-muted">Set minimum to 0 for optional groups. Use ₹0 for free options. Disable saved options to retain their outlet settings.</p>
+                            <p className="font-normal text-muted">Minimum and maximum count distinct options. Each portion limit applies per item across all outlets. Leave it blank for unlimited portions. Set minimum to 0 for optional groups. Use ₹0 for free options. Disable saved options to retain their outlet settings.</p>
                             {rows.map((row, i) => (
                                 <fieldset key={row.id ?? i} className="grid min-w-0 grid-cols-2 gap-3 rounded-xl border border-border p-3 sm:grid-cols-4">
                                     <legend className="px-1">Option {i + 1}</legend>
@@ -123,6 +129,11 @@ function GroupDialog({ editor, outletId, close, saved }: {
                                     <label>Food type<select className={field} value={row.foodType} onChange={e => change(i, { foodType: e.target.value as AddonFoodType })}>
                                         <option value="VEG">Veg</option><option value="NON_VEG">Non-veg</option><option value="EGG">Egg</option>
                                     </select></label>
+                                    <label className="col-span-full">Max portions per item
+                                        <input className={field} inputMode="numeric" placeholder="Unlimited"
+                                            aria-label={"Max portions per item for " + (row.name || "option " + (i + 1))}
+                                            value={row.limit} onChange={e => change(i, { limit: e.target.value })} />
+                                    </label>
                                     <div className="col-span-full flex items-center justify-between">
                                         <label className="flex min-h-11 items-center gap-2"><input type="checkbox" className="size-5 accent-tomato" checked={row.isActive} onChange={e => change(i, { isActive: e.target.checked })} />Active</label>
                                         {!row.id && rows.length > 1 && <button type="button" className="min-h-11 text-tomato" onClick={() => setRows(old => old.filter((_, j) => i !== j))}>Remove</button>}
@@ -237,13 +248,13 @@ function AssignmentDialog({ outletId, groupId, close, saved }: AssignmentProps) 
     return (
         <dialog ref={dialog} aria-labelledby="assignment-title"
             onCancel={e => { e.preventDefault(); if (!saving.current) close(); }}
-            className="m-auto w-[calc(100%_-_1.5rem)] max-w-xl rounded-card bg-white text-charcoal shadow-xl backdrop:bg-black/50">
+            className="m-auto w-[calc(100%-1.5rem)] max-w-xl rounded-card bg-white text-charcoal shadow-xl backdrop:bg-black/50">
             <div className="flex max-h-[90dvh] flex-col">
                 <header className="flex items-start justify-between gap-3 border-b border-border p-4 sm:p-5">
                     <div className="min-w-0">
                         <p className="text-xs font-bold uppercase tracking-wider text-tomato">All outlets</p>
                         <h2 id="assignment-title" className="font-anton text-2xl">Assign products</h2>
-                        {data && <p className="break-words font-outfit font-bold">{data.group.name}</p>}
+                        {data && <p className="wrap-break-word font-outfit font-bold">{data.group.name}</p>}
                     </div>
                     <button className={button} type="button" aria-label="Close" disabled={busy} onClick={close}><X size={18} /></button>
                 </header>
@@ -269,7 +280,7 @@ function AssignmentDialog({ outletId, groupId, close, saved }: AssignmentProps) 
                                         (disabled ? "opacity-60" : "cursor-pointer")}>
                                         <input type="checkbox" className="size-5 shrink-0 accent-tomato" checked={checked}
                                             disabled={disabled} onChange={e => toggle(row, e.target.checked)} />
-                                        <span className="min-w-0 grow break-words font-outfit font-semibold">{row.name}
+                                        <span className="min-w-0 grow wrap-break-word font-outfit font-semibold">{row.name}
                                             {duplicates.has(row.name) && <small className="block text-muted">Product ID · {row._id}</small>}
                                             {!row.isActive && <small className="block text-muted">Product inactive</small>}
                                         </span>
@@ -295,7 +306,136 @@ function AssignmentDialog({ outletId, groupId, close, saved }: AssignmentProps) 
     );
 }
 
-export default function AddonList({ outletId }: { outletId: string }) {
+const reasons: Record<AddonOptionBlockReason, string> = {
+    GROUP_INACTIVE: "Group inactive",
+    GROUP_UNAVAILABLE: "Group disabled",
+    GROUP_OUT_OF_STOCK: "Group out of stock",
+    MINIMUM_UNMET: "Too few options for the minimum",
+    NO_AVAILABLE_OPTIONS: "No available options",
+    OPTION_INACTIVE: "Inactive",
+    OPTION_UNAVAILABLE: "Disabled here",
+    OPTION_OUT_OF_STOCK: "Out of stock",
+};
+const priceLabel = (value: number) => value === 0 ? "Free" : "₹" + paiseToInput(value);
+
+function CardDetails({ group, outletId, outletName, refresh }: {
+    group: AddonGroup; outletId: string; outletName: string; refresh: () => void;
+}) {
+    const { getToken } = useAuth();
+    const token = useRef(getToken);
+    const root = useRef<HTMLDivElement>(null);
+    const [local, setLocal] = useState<EffectiveOutletAddon | null>(null);
+    const [count, setCount] = useState<number | null>(null);
+    const [stockError, setStockError] = useState("");
+    const [countError, setCountError] = useState("");
+    useEffect(() => { token.current = getToken; }, [getToken]);
+
+    useEffect(() => {
+        const controller = new AbortController();
+        const { signal } = controller;
+        const api = addonApi(outletId, () => token.current());
+        let started = false;
+        function load() {
+            if (started || signal.aborted) return;
+            started = true;
+            api.getOutletAddonSettings(group._id, signal).then(({ data }) => {
+                if (signal.aborted) return;
+                const details = data.effective;
+                if (details.outletId !== outletId || details.businessId !== group.businessId ||
+                    details.addonGroupId !== group._id || data.settings.groupVersion !== group.__v ||
+                    details.options.length !== group.options.length) throw Error("Refresh to reload this group.");
+                const index = new Map(details.options.map(o => [o.optionId, o] as const));
+                for (const option of group.options) {
+                    const row = index.get(option._id);
+                    if (!row || row.basePricePaise !== option.pricePaise || !Number.isSafeInteger(row.pricePaise) ||
+                        row.pricePaise < 0 || typeof row.canSelect !== "boolean") throw Error("Check the outlet price data.");
+                }
+                setLocal(details);
+            }).catch(err => { if (!signal.aborted) setStockError(message(err)); });
+            api.getGroupProducts(group._id, signal).then(({ data }) => {
+                if (signal.aborted) return;
+                if (data.group._id !== group._id || data.group.__v !== group.__v ||
+                    data.products.some(p => typeof p.assigned !== "boolean")) throw Error("Refresh to reload assignments.");
+                setCount(data.products.filter(p => p.assigned).length);
+            }).catch(err => { if (!signal.aborted) setCountError(message(err)); });
+        }
+        const node = root.current;
+        if (!node || typeof IntersectionObserver === "undefined") {
+            load();
+            return () => controller.abort();
+        }
+        const observer = new IntersectionObserver(entries => {
+            if (entries.some(entry => entry.isIntersecting)) {
+                observer.disconnect();
+                load();
+            }
+        }, { rootMargin: "280px" });
+        observer.observe(node);
+        return () => { observer.disconnect(); controller.abort(); };
+    }, [outletId, group]);
+
+    const byId = new Map(local?.options.map(o => [o.optionId, o] as const));
+    const custom = local?.options.some(o => o.overridePricePaise != null);
+    return <div ref={root} className="mb-4 min-w-0">
+        <div className="space-y-2 rounded-xl bg-cream p-3 text-sm">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="flex min-w-0 items-center gap-2 font-bold">
+                    <Store size={16} className="shrink-0 text-tomato" />
+                    <span className="wrap-anywhere">{outletName || outletId}</span>
+                </span>
+                {local && <span className={"rounded-full px-2 py-1 text-xs font-bold " +
+                    (custom ? "bg-amber-100 text-amber-900" : "bg-white text-charcoal")}>
+                    {custom ? "Custom pricing" : "Central pricing"}
+                </span>}
+            </div>
+            {local ? <p className={local.canSelect ? "font-bold text-green-800" : "font-bold text-tomato"}>
+                {local.canSelect ? local.availableCount + " of " + group.options.length + " options available" :
+                    local.reason ? reasons[local.reason] : "Unavailable"}
+                {local.blocksProduct && " · Blocks assigned products"}
+            </p> : !stockError && <p role="status">Loading outlet settings…</p>}
+            {count !== null ? <p className="text-xs font-semibold">Assigned to {count} {count === 1 ? "product" : "products"} across all outlets</p> :
+                !countError && <p className="text-xs text-muted">Loading assignments…</p>}
+            {(stockError || countError) && <div role="alert" className="wrap-break-word text-xs text-tomato">
+                {stockError && <p>Outlet settings unavailable. {stockError}</p>}
+                {countError && <p>Assignment count unavailable. {countError}</p>}
+                <button type="button" onClick={refresh} className="min-h-11 font-bold underline">Refresh groups</button>
+            </div>}
+        </div>
+        <table className="mt-3 w-full table-fixed text-left text-sm tabular-nums wrap-anywhere">
+            <caption className="sr-only">{group.name} prices at {outletName}</caption>
+            <thead className="text-xs text-muted"><tr>
+                <th scope="col" className="w-[46%] py-2">Option</th>
+                <th scope="col" className="text-right">Central</th>
+                <th scope="col" className="text-right">Outlet</th>
+            </tr></thead>
+            <tbody>{group.options.map(o => {
+                const row = byId.get(o._id);
+                return <tr key={o._id} className="border-t border-border">
+                    <th scope="row" className="py-2 pr-1 font-semibold">{o.name}
+                        <span className="block text-xs font-normal text-muted">{o.foodType.replace("_", "-")}</span>
+                        {o.maxQuantity != null && <span className="block text-xs text-muted">Max {o.maxQuantity} per item</span>}
+                        {row ? <span className={"block text-xs " + (row.canSelect ? "text-green-800" : "text-tomato")}>
+                            {row.canSelect ? "Available" : row.reason ? reasons[row.reason] : "Unavailable"}
+                        </span> : !o.isActive && <span className="block text-xs text-muted">Inactive</span>}
+                    </th>
+                    <td className="pl-1 text-right text-muted">{priceLabel(o.pricePaise)}</td>
+                    <td className="pl-1 text-right font-outfit font-bold text-tomato">
+                        {row ? priceLabel(row.pricePaise) : "—"}
+                        {row?.overridePricePaise != null && <span className="block text-xs font-semibold text-amber-800">Custom</span>}
+                    </td>
+                </tr>;
+            })}</tbody>
+        </table>
+    </div>;
+}
+
+export default function AddonList({ outletId, outletName }: { outletId: string; outletName: string }) {
+    const [revisions, setRevisions] = useState<Record<string, number>>({});
+    function updated(groupId: string, text: string) {
+        setNotice(text);
+        setRevisions(old => ({ ...old, [groupId]: (old[groupId] ?? 0) + 1 }));
+    }
+    const [localGroup, setLocalGroup] = useState<string | null>(null);
     const { getToken } = useAuth();
     const [assignment, setAssignment] = useState<string | null>(null);
     const [editor, setEditor] = useState<Editor | null>(null);
@@ -330,7 +470,7 @@ export default function AddonList({ outletId }: { outletId: string }) {
             <div className="space-y-4 rounded-card border border-border bg-white p-4 shadow-card sm:p-6">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                     <div><h2 className="font-anton text-2xl">Add-on groups</h2>
-                        <p className="text-sm text-muted">Central prices and selection rules apply across all outlets.</p></div>
+                        <p className="text-sm text-muted">Groups and assignments are shared. Outlet prices and stock apply to the selected branch.</p></div>
                     <div className="flex flex-wrap gap-2">
                         <button type="button" disabled={!result} className={button} onClick={() => refresh()}><RefreshCw size={16} />Refresh</button>
                         <button type="button" className={primary} onClick={() => setEditor({ kind: "create" })}><Plus size={18} />Add group</button>
@@ -354,21 +494,21 @@ export default function AddonList({ outletId }: { outletId: string }) {
                         {visible.map(group => (
                             <article key={group._id} className="flex min-w-0 flex-col rounded-card border border-border bg-white p-5 shadow-card">
                                 <div className="flex items-start justify-between gap-2">
-                                    <h3 className="min-w-0 break-words font-outfit text-xl font-bold">{group.name}</h3>
-                                    <span className={"rounded-full px-3 py-1 text-xs font-bold " + (group.isActive ? "bg-green-50 text-green-800" : "bg-stone-100 text-stone-600")}>{group.isActive ? "Active" : "Inactive"}</span>
+                                    <h3 className="min-w-0 wrap-break-word font-outfit text-xl font-bold">{group.name}</h3>
+                                    <span className={"rounded-full px-3 py-1 text-xs font-bold " + (group.isActive ? "bg-green-50 text-green-800" : "bg-stone-100 text-stone-600")}>{group.isActive ? "Centrally active" : "Centrally inactive"}</span>
                                 </div>
                                 <p className="mb-3 text-sm text-muted">{group.minSelections === 0 ? "Optional · Up to " + group.maxSelections :
                                     group.minSelections === group.maxSelections ? "Choose exactly " + group.minSelections :
                                         "Choose " + group.minSelections + "–" + group.maxSelections} · {group.options.length} {group.options.length === 1 ? "option" : "options"}</p>
-                                <ul className="mb-4 divide-y divide-border">
-                                    {group.options.map(o => <li key={o._id} className="flex items-center justify-between gap-2 py-3 text-sm">
-                                        <span className="min-w-0 break-words">{o.name}<span className="ml-2 text-xs text-muted">{o.foodType.replace("_", "-")}{!o.isActive && " · Inactive"}</span></span>
-                                        <strong className="shrink-0 font-outfit text-tomato">{o.pricePaise === 0 ? "Free" : "₹" + paiseToInput(o.pricePaise)}</strong>
-                                    </li>)}
-                                </ul>
+                                <CardDetails key={outletId + ":" + group._id + ":" + group.__v + ":" + (revisions[group._id] ?? 0)}
+                                    group={group} outletId={outletId} outletName={outletName} refresh={() => refresh()} />
                                 <button type="button" className={button + " mt-auto mb-2 w-full"} aria-haspopup="dialog"
                                     aria-label={"Assign products to " + group.name} onClick={() => { setNotice(""); setAssignment(group._id); }}>
                                     <Package size={17} />Assign products
+                                </button>
+                                <button type="button" className={button + " mb-2 w-full"} aria-haspopup="dialog"
+                                    aria-label={"Outlet settings for " + group.name} onClick={() => { setNotice(""); setLocalGroup(group._id); }}>
+                                    <Store size={17} />Outlet settings
                                 </button>
                                 <div className="flex flex-wrap gap-2">
                                     <button type="button" className={button + " grow"} onClick={() => setEditor({ kind: "edit", group })}><Pencil size={16} />Edit</button>
@@ -377,8 +517,11 @@ export default function AddonList({ outletId }: { outletId: string }) {
                             </article>
                         ))}
                     </div>}
+            {localGroup && <AddonOutletDialog key={outletId + localGroup} outletId={outletId} outletName={outletName}
+                groupId={localGroup} close={() => setLocalGroup(null)}
+                saved={text => { setLocalGroup(null); updated(localGroup, text); }} />}
             {assignment && <AssignmentDialog key={outletId + assignment} outletId={outletId} groupId={assignment}
-                close={() => setAssignment(null)} saved={text => { setAssignment(null); setNotice(text); }} />}
+                close={() => setAssignment(null)} saved={text => { setAssignment(null); updated(assignment, text); }} />}
             {editor && <GroupDialog editor={editor} outletId={outletId} close={() => setEditor(null)}
                 saved={text => { setEditor(null); setSearch(""); setFilter("All"); refresh(text); }} />}
         </section>

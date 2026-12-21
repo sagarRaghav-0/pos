@@ -9,6 +9,7 @@ type Group = {
         _id: unknown;
         name: string;
         pricePaise: number;
+        maxQuantity?: number | null;
         foodType: string;
         isActive: boolean;
     }>;
@@ -35,6 +36,7 @@ export function resolveOutletAddon(group: Group, settings: Settings) {
         return {
             optionId, name: option.name, foodType: option.foodType,
             basePricePaise: option.pricePaise,
+            maxQuantity: option.maxQuantity ?? null,
             overridePricePaise,
             pricePaise: overridePricePaise ?? option.pricePaise,
             reason,

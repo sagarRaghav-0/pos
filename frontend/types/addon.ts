@@ -4,6 +4,7 @@
 export type AddonFoodType = "VEG" | "NON_VEG" | "EGG";
 
 export type AddonOption = {
+    maxQuantity?: number | null;
     _id: string;
     name: string;
     foodType: AddonFoodType;
@@ -24,7 +25,7 @@ export type AddonGroup = {
     updatedAt: string;
 };
 
-export type CreateAddonOptionInput = Pick<AddonOption, "name" | "foodType" | "pricePaise"> & {
+export type CreateAddonOptionInput = Pick<AddonOption, "name" | "foodType" | "pricePaise" | "maxQuantity"> & {
     isActive?: boolean;
     _id?: never;
 };
@@ -124,6 +125,7 @@ export type AddonOptionBlockReason =
     | "OPTION_OUT_OF_STOCK";
 
 export type EffectiveAddonOption = {
+    maxQuantity?: number | null;
     optionId: string;
     name: string;
     foodType: AddonFoodType;

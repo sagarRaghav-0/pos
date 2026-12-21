@@ -9,8 +9,8 @@ import { categoryRoutes } from "./routes/category.routes";
 import { onboarding } from "./routes/onboarding";
 import { outletRoutes } from "./routes/outlet.routes";
 import { outletPrices } from "./routes/outletPrices.routes";
+import { posRoutes } from "./routes/pos.routes";
 import { productRoutes } from "./routes/product.routes";
-
 
 const app = express();
 
@@ -87,6 +87,14 @@ app.use(
 app.use(
     "/api/outlets/:outletId/addon-groups",
     addonGroupRoutes
+);
+
+
+// POS menu routes
+
+app.use(
+    "/api/outlets/:outletId/pos",
+    posRoutes
 );
 
 

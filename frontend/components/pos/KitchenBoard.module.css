@@ -1,0 +1,30 @@
+.board{color:#242424;container-type:inline-size;overflow-wrap:anywhere}
+.board button,.top,.tools,.filters,.meta,.meta span,.lane h3{display:flex;align-items:center;gap:8px}
+.board button{cursor:pointer;min-height:44px;justify-content:center;border:1px solid #e8e1d7;border-radius:12px;padding:0 14px;background:white;font-size:14px;font-weight:800}
+.board button:disabled{opacity:.55;cursor:default}
+.board button:focus-visible{outline:3px solid #ca661f;outline-offset:2px}
+.top,.filters,.tools{flex-wrap:wrap}
+.top,.meta,.lane h3{justify-content:space-between}
+.top p,.tools,.ticket p,.meta span{font-size:14px;color:#625c55}
+.filters{margin:18px 0}
+.filters button[aria-pressed=true]{background:#242424;border-color:#242424;color:white}
+.columns,.list{display:grid;gap:16px;align-items:start}
+.lane{--accent:#b42121;--wash:#ffefed;min-width:0}
+.lane[data-stage=PREPARING]{--accent:#8b5000;--wash:#fff1ce}
+.lane[data-stage=READY]{--accent:#326041;--wash:#e7f5e5}
+.lane h3{color:var(--accent);background:var(--wash);font-size:18px;font-weight:900;border-radius:12px;padding:10px 16px;margin-bottom:12px}
+.lane h3 span{font-size:15px}
+.empty{text-align:center;border:1px dashed #d8cebd;padding:22px 0;border-radius:14px;color:#756a5b}
+.ticket{border:1px solid #e8e1d7;border-top:4px solid var(--accent);border-radius:16px;background:#fff;padding:12px 17px 17px;box-shadow:0 5px 18px #47270b08}
+.meta strong{font-size:14px;letter-spacing:.06em;color:var(--accent)}
+.meta span{margin-left:auto}
+.meta button{padding:0;width:44px}
+.ticket h4{font-weight:900;font-size:24px}
+.ticket li{padding:12px 0;border-top:1px dashed #ddd4cc;margin-top:10px}
+.ticket li b{font-size:18px}
+.extras{margin-top:8px;background:#fff8ee;border-radius:10px;padding:9px 12px;font-size:15px}
+.extras strong{font-size:12px;color:#665d52;text-transform:uppercase}
+.ticket .action{width:100%;background:var(--accent);color:white;border:0;font-size:16px;margin-top:6px}
+.ticket footer button{width:100%;margin-top:6px}
+@container (min-width:860px){.columns[data-all=true]{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.columns[data-all=false] .list{grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr))}

@@ -1,0 +1,551 @@
+.root {
+    container-type: inline-size;
+    color: #242424;
+    overflow-wrap: anywhere;
+    --red: #d62828;
+    --line: #e8e1d7;
+    --green: #386641;
+    --muted: #68635e;
+}
+
+.root button {
+    cursor: pointer;
+    font-weight: 750
+}
+
+.root button:focus-visible,
+.root input:focus-visible {
+    outline: 3px solid #bb6314;
+    outline-offset: 2px
+}
+
+.layout {
+    display: grid;
+    gap: 22px;
+    align-items: start
+}
+
+.catalog {
+    min-width: 0
+}
+
+.row,
+.price,
+.branch,
+.tabs,
+.actions,
+.search,
+.jump {
+    display: flex;
+    align-items: center;
+    gap: 10px
+}
+
+.row,
+.price {
+    justify-content: space-between
+}
+
+.row {
+    flex-wrap: wrap
+}
+
+.branch {
+    font-size: 14px;
+    color: var(--muted);
+    font-weight: 700
+}
+
+.branch svg {
+    color: var(--red);
+    flex: none
+}
+
+.search {
+    border: 1px solid var(--line);
+    background: white;
+    border-radius: 12px;
+    padding: 0 14px;
+    margin: 18px 0 12px;
+    color: var(--muted)
+}
+
+.search input {
+    min-width: 0;
+    flex: 1;
+    min-height: 48px;
+    color: #242424
+}
+
+.tabs {
+    flex-wrap: wrap;
+    margin-bottom: 18px;
+    gap: 8px
+}
+
+.tabs button,
+.icon {
+    background: white;
+    border: 1px solid var(--line);
+    min-height: 44px;
+    border-radius: 12px;
+    font-size: 14px;
+    padding: 0 18px
+}
+
+.tabs button[aria-pressed=true] {
+    background: var(--red);
+    color: white;
+    border-color: var(--red)
+}
+
+.grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 205px), 1fr));
+    gap: 14px
+}
+
+.card,
+.order {
+    background: white;
+    border: 1px solid var(--line);
+    border-radius: 17px;
+    box-shadow: 0 5px 18px #47270b08;
+    overflow: hidden
+}
+
+.card {
+    text-align: left;
+    display: flex;
+    flex-direction: column;
+    min-width: 0
+}
+
+.card:hover,
+.icon:hover {
+    border-color: var(--red)
+}
+
+.photo {
+    display: grid;
+    position: relative;
+    place-items: center;
+    background: linear-gradient(140deg, #ffeed4, #ffe1dc);
+    aspect-ratio: 1.72;
+    width: 100%;
+    color: #ac492e
+}
+
+.photo span {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    background: white;
+    box-shadow: 0 1px 5px #0001;
+    border-radius: 7px;
+    color: #994419;
+    font-size: 11px;
+    padding: 4px 7px
+}
+
+.photo span[data-food=VEG] {
+    color: var(--green)
+}
+
+.card strong {
+    padding: 13px 14px 2px;
+    font-size: 17px
+}
+
+.card small {
+    padding: 0 14px;
+    font-weight: 500;
+    color: var(--muted)
+}
+
+.price {
+    padding: 12px 14px 14px;
+    margin-top: auto;
+    color: var(--red);
+    width: 100%;
+    font-size: 17px
+}
+
+.price svg {
+    background: #fff0ed;
+    border-radius: 9px;
+    padding: 4px;
+    flex: none
+}
+
+.order {
+    padding: 18px;
+    min-width: 0;
+    scroll-margin: 110px
+}
+
+.count {
+    background: #fff0ed;
+    color: #b92525;
+    border-radius: 24px;
+    font-size: 13px;
+    padding: 5px 12px;
+    font-weight: 800
+}
+
+.empty {
+    display: grid;
+    justify-items: center;
+    text-align: center;
+    padding: 46px 0 38px
+}
+
+.empty svg {
+    color: var(--red);
+    margin-bottom: 15px
+}
+
+.order p,
+.dialog p,
+.dialog small {
+    color: var(--muted);
+    font-size: 13px
+}
+
+.order li,
+.summary {
+    padding: 16px 0;
+    border-top: 1px solid var(--line);
+    list-style: none
+}
+
+.order ul {
+    margin-top: 15px
+}
+
+.summary {
+    padding-bottom: 0
+}
+
+.summary b {
+    font-size: 22px;
+    color: var(--red)
+}
+
+.summary p {
+    margin-top: 8px
+}
+
+.actions {
+    margin-top: 10px
+}
+
+.icon {
+    padding: 0;
+    width: 44px;
+    display: grid;
+    place-items: center;
+    flex: none
+}
+
+.actions button:last-child {
+    color: var(--red);
+    border: 0
+}
+
+.actions b {
+    min-width: 20px;
+    text-align: center
+}
+
+.primary,
+.jump {
+    border-radius: 12px;
+    background: var(--red);
+    width: 100%;
+    min-height: 50px;
+    padding: 10px;
+    color: white
+}
+
+.primary:disabled {
+    background: #eae5df;
+    color: #615952;
+    cursor: default
+}
+
+.jump {
+    position: sticky;
+    bottom: 10px;
+    margin-top: 12px;
+    justify-content: center;
+    box-shadow: 0 5px 18px #631e1630;
+    z-index: 2
+}
+
+.dialog {
+    margin: auto;
+    width: min(94vw, 490px);
+    background: white;
+    border: 0;
+    border-radius: 18px;
+    padding: 0;
+    color: #242424
+}
+
+.dialog::backdrop {
+    background: #20161088
+}
+
+.sheet {
+    display: flex;
+    flex-direction: column;
+    max-height: 88dvh
+}
+
+.sheet header,
+.sheet footer {
+    padding: 16px 20px
+}
+
+.sheet header {
+    border-bottom: 1px solid var(--line)
+}
+
+.sheet footer {
+    border-top: 1px solid var(--line)
+}
+
+.scroll {
+    min-height: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+    padding: 18px 20px
+}
+
+.scroll fieldset {
+    min-width: 0
+}
+
+.scroll fieldset+fieldset {
+    margin-top: 20px
+}
+
+.scroll legend {
+    font-size: 17px;
+    font-weight: 800
+}
+
+.scroll label {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px;
+    border: 1px solid var(--line);
+    border-radius: 11px;
+    margin-top: 8px;
+    min-height: 48px;
+    cursor: pointer
+}
+
+.scroll input {
+    accent-color: var(--red);
+    width: 18px;
+    height: 18px;
+    flex: none
+}
+
+.scroll label:has(:checked) {
+    background: #fff8ee;
+    border-color: var(--red)
+}
+
+.scroll label:has(:disabled) {
+    color: var(--muted);
+    background: #f6f6f6;
+    cursor: default
+}
+
+.scroll b {
+    margin-left: auto
+}
+
+@container (min-width: 810px) {
+    .layout {
+        grid-template-columns: minmax(0, 1fr) clamp(315px, 31%, 420px)
+    }
+
+    .order {
+        position: sticky;
+        top: 112px;
+        max-height: calc(100dvh - 130px);
+        overflow: auto
+    }
+
+    .jump {
+        display: none
+    }
+}
+
+@container (max-width: 450px) {
+    .grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px
+    }
+
+    .card strong,
+    .card small,
+    .price {
+        padding-inline: 10px
+    }
+
+    .card strong,
+    .price {
+        font-size: 15px
+    }
+
+    .photo {
+        aspect-ratio: 1.3
+    }
+
+    .photo span {
+        top: 6px;
+        left: 6px;
+        font-size: 10px
+    }
+}
+
+@container (max-width: 295px) {
+    .grid {
+        grid-template-columns: 1fr
+    }
+}
+
+.actions {
+    flex-wrap: wrap;
+    gap: 6px
+}
+
+.edit,
+.quantity,
+.saveRow {
+    display: flex;
+    align-items: center;
+    gap: 8px
+}
+
+.edit {
+    border: 1px solid var(--line);
+    background: white;
+    min-height: 44px;
+    border-radius: 10px;
+    justify-content: center;
+    font-size: 14px;
+    padding: 0 10px
+}
+
+.actions .edit {
+    margin-left: auto;
+    color: var(--red);
+    background: #fff8ee
+}
+
+.edit:hover {
+    border-color: var(--red)
+}
+
+.quantity {
+    justify-content: flex-end;
+    margin-bottom: 12px;
+    font-weight: 700
+}
+
+.quantity button:first-of-type {
+    margin-left: auto
+}
+
+.quantity button:disabled {
+    opacity: .45;
+    cursor: default
+}
+
+.quantity b {
+    min-width: 24px;
+    text-align: center
+}
+
+.saveRow .primary {
+    flex: 1
+}
+
+.portion {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    flex-wrap: wrap;
+    padding: 8px 10px;
+    margin-top: 8px;
+    border: 1px solid var(--line);
+    border-radius: 12px
+}
+
+.portion[data-picked=true] {
+    background: #fff8ee;
+    border-color: var(--red)
+}
+
+.scroll .portion label {
+    flex: 1 1 125px;
+    gap: 8px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    margin: 0
+}
+
+.portion .cost {
+    display: block;
+    color: var(--muted);
+    font-size: 13px
+}
+
+.cost strong {
+    color: #aa201c
+}
+
+.steps {
+    display: flex;
+    gap: 5px;
+    align-items: center;
+    margin-left: auto
+}
+
+.steps output {
+    text-align: center;
+    min-width: 23px;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums
+}
+
+.steps button:disabled {
+    color: #aaa;
+    background: #f9f8f6;
+    cursor: default
+}
+
+.steps button:last-child:enabled {
+    color: var(--red);
+    border-color: #f0b7ad
+}
+/* POS order types */
+.fulfilment {display:grid;gap:10px;margin:16px 0;min-width:0}
+.modeChoice {display:flex;flex-wrap:wrap;gap:4px;background:#fff8ee;border-radius:12px;padding:4px;border:1px solid var(--line)}
+.modeChoice button {flex:1 1 68px;min-height:44px;line-height:1.2;padding:6px 3px;font-size:13px;border-radius:9px}
+.modeChoice button[aria-pressed=true] {background:var(--red);color:white}
+.fulfilment label {display:grid;gap:4px;font-size:13px;font-weight:700;min-width:0}
+.fulfilment input,.fulfilment textarea {min-width:0;width:100%;border:1px solid var(--line);border-radius:10px;min-height:44px;font-weight:500;padding:9px 11px;font-size:16px;background:white;resize:vertical}
+.fulfilment textarea:focus-visible {outline:3px solid #bb6314;outline-offset:2px}
+.fulfilment [role=alert],.clearDetails {font-size:13px;color:#ab2020}
+.clearDetails {justify-self:start;padding:6px 0}
+.summary .row + .row {margin-top:8px}

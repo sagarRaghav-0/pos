@@ -93,7 +93,7 @@ export default function StatsCard({
 
                 <p
                     className="
-                        break-words
+                        wrap-break-word
                         font-outfit
                         text-3xl font-bold
                         tracking-tight

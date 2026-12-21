@@ -9,6 +9,13 @@ const addonOptionSchema = new Schema({
         trim: true,
         maxlength: 80,
     },
+    maxQuantity: {
+        type: Number, default: null, min: 1,
+        validate: {
+            validator: (n: number | null) => n === null || (Number.isSafeInteger(n) && n >= 1),
+            message: "Maximum portions must be a positive whole number.",
+        },
+    },
     pricePaise: {
         type: Number,
         required: true,

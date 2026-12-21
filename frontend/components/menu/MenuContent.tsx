@@ -33,11 +33,11 @@ import type {
 import { cn } from "@/lib/utils";
 
 import type { Product } from "@/types/product";
+import { ListPlus as AddonTabIcon } from "lucide-react";
+import AddonList from "./AddonList";
 import CategoryForm from "./CategoryForm";
 import CategoryStatusDialog from "./CategoryStatusDialog";
 import ProductForm from "./ProductForm";
-import AddonList from "./AddonList";
-import { ListPlus as AddonTabIcon } from "lucide-react";
 import ProductList from "./ProductList";
 import ProductStatusDialog from "./ProductStatusDialog";
 
@@ -395,7 +395,7 @@ export default function MenuContent({
                 <div
                     role="status"
                     className="
-                        fixed right-4 top-5 z-[60]
+                        fixed right-4 top-5 z-60
                         flex items-center gap-3
                         rounded-2xl
                         border border-green-200
@@ -929,11 +929,11 @@ export default function MenuContent({
 
                                                 <div className="min-w-0">
 
-                                                    <h3 className="break-words font-outfit text-base font-bold text-charcoal">
+                                                    <h3 className="wrap-break-word font-outfit text-base font-bold text-charcoal">
                                                         {category.name}
                                                     </h3>
 
-                                                    <p className="mt-1 break-words font-nunito text-sm text-muted">
+                                                    <p className="mt-1 wrap-break-word font-nunito text-sm text-muted">
 
                                                         {category.description ||
                                                             "No description"}
@@ -1087,7 +1087,11 @@ export default function MenuContent({
             )}
 
             {/* Wait for categories so product names and forms have the right options. */}
-            {activeTab === "addons" && <AddonList key={outletId} outletId={outletId} />}
+            {activeTab === "addons" && <AddonList
+                key={outletId}
+                outletId={outletId}
+                outletName={outletName}
+            />}
 
             {activeTab === "products" && (
                 loading ? (
