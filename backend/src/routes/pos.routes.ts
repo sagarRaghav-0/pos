@@ -1,3 +1,13 @@
+import {holdRoutes,saveHold} from "./holds.routes";
+import { auditRoutes } from "./audits.routes";
+import { transferRoutes } from "./transfers.routes";
+import { inventoryReportsRoutes } from "./inventoryReports.routes";
+import { foodCostRoutes } from "./foodCost.routes";
+import { reorderRoutes } from "./reorders.routes";
+import { adjustmentRoutes } from "./adjustments.routes";
+import { movementRoutes } from "./deductions.routes";
+import { mappingRoutes } from "./addonMappings.routes";
+import { recipeRoutes } from "./recipes.routes";
 import { purchaseRoutes } from "./purchases.routes";
 import { stockRoutes } from "./stock.routes";
 import { ingredientRoutes } from "./ingredients.routes";
@@ -6,7 +16,7 @@ import { salesRoutes } from "./sales.routes";
 import { historyRoutes } from "./history.routes";
 import { paymentRoutes } from "./payments.routes";
 import { kitchenRoutes } from "./kitchen.routes";
-import { checkout } from "./saveOrder";
+import { checkout, editCheckout, addCheckout } from "./saveOrder";
 import { billingRulesRoutes } from "./billingRules.routes";
 import { Router, type RequestHandler } from "express";
 import { requireBusinessAccess, type BusinessAccess } from "../middlewares/business.middleware";
@@ -47,7 +57,10 @@ const menu: RequestHandler = async (req, res) => {
         ]);
         const data = buildPosMenu(scope, { categories, products, productSettings, groups, addonSettings });
         if (req.method === "POST") {
-            await checkout(req, res, access, data);
+            if(req.path.toLowerCase().startsWith("/hold-cart")) await saveHold(req,res,access,data);
+            else if(req.path.toLowerCase().startsWith("/add-items")) await addCheckout(req,res,access,data);
+            else if(req.path.toLowerCase().startsWith("/edit-order")) await editCheckout(req,res,access,data);
+            else await checkout(req, res, access, data);
             return;
         }
         res.json({ success: true, count: data.products.length, data });
@@ -58,8 +71,9 @@ const menu: RequestHandler = async (req, res) => {
 };
 
 posRoutes.get("/menu", requireBusinessAccess("OWNER", "MANAGER", "CASHIER"), menu);
-posRoutes.post(["/quote", "/orders"], requireBusinessAccess("OWNER", "MANAGER", "CASHIER"), menu);
+posRoutes.post(["/quote", "/orders","/edit-order","/add-items","/hold-cart"], requireBusinessAccess("OWNER", "MANAGER", "CASHIER"), menu);
 
+posRoutes.use("/holds",holdRoutes);
 posRoutes.use("/billing-settings", billingRulesRoutes);
 posRoutes.use("/kitchen", kitchenRoutes);
 posRoutes.use("/payments", paymentRoutes);
@@ -69,3 +83,12 @@ posRoutes.use("/reports", reportRoutes);
 posRoutes.use("/ingredients", ingredientRoutes);
 posRoutes.use("/stock", stockRoutes);
 posRoutes.use("/purchases", purchaseRoutes);
+posRoutes.use("/recipes", recipeRoutes);
+posRoutes.use("/addon-mappings", mappingRoutes);
+posRoutes.use("/movements", movementRoutes);
+posRoutes.use("/adjustments", adjustmentRoutes);
+posRoutes.use("/reorders", reorderRoutes);
+posRoutes.use("/food-cost", foodCostRoutes);
+posRoutes.use("/inventory-reports", inventoryReportsRoutes);
+posRoutes.use("/transfers", transferRoutes);
+posRoutes.use("/audits", auditRoutes);

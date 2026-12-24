@@ -1,4 +1,6 @@
 "use client";
+import Adjustments from "./Adjustments";
+import Movements from "./Movements";
 import {useAuth} from "@clerk/nextjs";
 import {useRef,useState} from "react";
 import s from "./OutletStock.module.css";
@@ -80,7 +82,7 @@ export default function OutletStock({outletId,outletName}:{outletId:string;outle
                         <button type="submit" className={s.primary} disabled={!ok}>{review?(row.stock?"Save minimum":"Confirm opening stock"):"Review"}</button>
                     </div>
                 </form>:<>
-                    <div className={s.actions}>{filters.map(f=><button key={f} aria-pressed={filter===f} onClick={()=>choose(f)}>{f} ({rows.filter(r=>match(r,f)).length})</button>)}</div>
+                    <div className={s.actions}><Movements outletId={outletId} outletName={outletName} /><Adjustments outletId={outletId} outletName={outletName} reload={()=>void load()} /></div><div className={s.actions}>{filters.map(f=><button key={f} aria-pressed={filter===f} onClick={()=>choose(f)}>{f} ({rows.filter(r=>match(r,f)).length})</button>)}</div>
                     <div className={s.actions}><input type="search" placeholder="Search ingredients or categories" aria-label="Search ingredients" value={search} onChange={e=>find(e.target.value)}/>
                         <button onClick={()=>load()}>Refresh</button></div>
                     {!error&&!owner&&<small>View only · Owners set opening balances and minimums.</small>}
@@ -92,7 +94,7 @@ export default function OutletStock({outletId,outletName}:{outletId:string;outle
                         {owner&&r.active?<button onClick={()=>{reset();edit(r);setOpening("");setMinimum(r.stock?String(r.stock.minimum/1000):"");}}>{r.stock?"Edit minimum":"Set opening"}</button>:
                             <small>{r.active?"View only":"Archived"}</small>}
                     </div>)}
-                    <small>Balances reflect recorded stock only. Orders do not deduct ingredients yet.</small>
+                    <small>Open Kitchen deductions to check automatic stock settings and movement history.</small>
                 </>}
         </dialog>
     </>;

@@ -9,7 +9,7 @@ const stages = ["PLACED","PREPARING","READY"] as const;
 type Stage = typeof stages[number];
 const titles = { PLACED:"New", PREPARING:"Preparing", READY:"Ready" };
 const actions = { PLACED:"Start preparing", PREPARING:"Mark ready", READY:"Hand off" };
-type Ticket = {id:string;status:Stage;createdAt:string;mode:string;table:string;
+type Ticket = {orderId:string;round:number;editNo?:number;id:string;status:Stage;createdAt:string;mode:string;table:string;
     lines:{quantity:number;size:string;name:string;extras:{name:string;portions:number}[]}[]};
 type Board = {tickets:Ticket[];canUpdate:boolean;time:number};
 const clock = new Intl.DateTimeFormat("en-IN",{timeZone:"Asia/Kolkata",hour:"numeric",minute:"2-digit"});
@@ -41,6 +41,7 @@ export default function KitchenBoard({outletId,outletName}:Props){
             doc.body.appendChild(node);
         }
         add("h2","KOT "+ref);
+        if(t.round>1)add("p","Addition · Order #"+t.orderId.slice(0,8).toUpperCase());
         add("p",outletName+" · "+clock.format(new Date(t.createdAt)));
         add("h3",t.mode+(t.table?" · Table "+t.table:""));
         for(const line of t.lines){
@@ -69,7 +70,7 @@ export default function KitchenBoard({outletId,outletName}:Props){
                 const response=await fetch(url+(change?"/"+change.id:""),{
                     method:change?"PATCH":"GET",signal:ctrl.signal,cache:"no-store",
                     headers:{Authorization:"Bearer "+bearer,...(change&&{"Content-Type":"application/json"})},
-                    body:change?JSON.stringify({from:change.status}):undefined,
+                    body:change?JSON.stringify({from:change.status,orderId:change.orderId,editNo:change.editNo??0}):undefined,
                 });
                 const data=await response.json().catch(()=>null);
                 if(!response.ok || data?.success!==true || data.outletId!==outletId){
@@ -133,7 +134,7 @@ export default function KitchenBoard({outletId,outletName}:Props){
                     <div className={s.list}>{rows.map(t=>{
                         const mins=Math.max(0,Math.floor((board.time-Date.parse(t.createdAt))/60000));
                         return <article key={t.id} className={s.ticket}>
-                            <div className={s.meta}><strong>#{t.id.slice(0,8).toUpperCase()}</strong>
+                            <div className={s.meta}><strong>#{t.id.slice(0,8).toUpperCase()}</strong>{t.round>1&&<small>Additional items · Order #{t.orderId.slice(0,8).toUpperCase()}</small>}
                                 <span><Clock3 size={14}/>{mins} min</span>
                                 <button type="button" aria-label="Print kitchen ticket" onClick={()=>printTicket(t)}><Printer size={17}/></button>
                             </div>

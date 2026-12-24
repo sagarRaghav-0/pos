@@ -4,13 +4,14 @@ import { useRef, useState } from "react";
 import s from "./Payments.module.css";
 
 export type Order = {
-    _id:string; createdAt:string; status:string; paymentStatus:"UNPAID"|"PAID";
-    payment?:{method:string;received:number;change:number;at:string;amount:number};
+    cancellation?:{refundDue?:number;refunds?:{at:string;amount:number;method?:string}[]};
+    editNo?:number; _id:string; createdAt:string; status:string; paymentStatus:"UNPAID"|"PAID";
+    payment?:{parts?:{method:string;amount:number}[];method:string;received:number;change:number;at:string;amount:number};
     snapshot:{
         mode:string; table:string; subtotal:number; discount:number; tax:number;
         rules:{taxMode:string;taxBps:number}; deliveryPaise:number; payable:number;
-        lines:{quantity:number;name:string;variant:{name:string};unitPaise:number;linePaise:number;
-            extras:{name:string;portions:number;pricePaise:number}[]}[];
+        lines:{productId:string;quantity:number;name:string;variant:{variantId:string;name:string};unitPaise:number;linePaise:number;
+            extras:{groupId:string;optionId:string;name:string;portions:number;pricePaise:number}[]}[];
     };
 };
 const rs=(n:number)=>"₹"+(n/100).toFixed(2);
@@ -19,6 +20,7 @@ const when=(v:string)=>new Date(v).toLocaleString("en-IN",{timeZone:"Asia/Kolkat
 const label=(o:Order)=>o.snapshot.mode+(o.snapshot.table?" · Table "+o.snapshot.table:"");
 export function bill(o:Order,outlet:string){
     const b=o.snapshot,p=o.payment;
+    const refunds=o.cancellation?.refunds??[];
     return [
         outlet, (p?"Payment receipt ":"Order ")+refNo(o),when(o.createdAt),label(o),
         "-------------------------------",
@@ -32,9 +34,24 @@ export function bill(o:Order,outlet:string){
         "Tax ("+b.rules.taxBps/100+"% "+b.rules.taxMode+") "+rs(b.tax),
         "Delivery   "+rs(b.deliveryPaise),"Total      "+rs(b.payable),
         ...(p?["Paid by "+p.method+"  "+rs(p.amount),when(p.at),
+            ...(p.parts??[]).map(x=>"  "+x.method+"  "+rs(x.amount)),
             ...(p.method==="Cash"?["Received   "+rs(p.received),"Change     "+rs(p.change)]:[]),
-            "Thank you!"]:["UNPAID"])
+            ...(o.status==="CANCELLED"?["CANCELLED",...refunds.map(e=>"Refund recorded "+rs(e.amount)+(p.method==="Split"?" "+e.method:"")+" · "+when(e.at)),o.cancellation?.refundDue===undefined?"Check refund status":
+                o.cancellation.refundDue?"Refund due "+rs(o.cancellation.refundDue):refunds.length?"Fully refunded":"No refund due"]:["Thank you!"])]:["UNPAID"])
     ].join("\n");
+}
+const channels=["Cash","UPI","Card"] as const;
+const blank={Cash:"",UPI:"",Card:""};
+export function splitSummary(values:typeof blank,due:number){
+    const parts=channels.filter(m=>values[m]!=="").map(method=>{
+        const value=values[method];
+        const [whole,decimal=""]=value.split(".");
+        const amount=/^\d{1,12}(?:\.\d{1,2})?$/.test(value)?Number(whole)*100+Number(decimal.padEnd(2,"0")):NaN;
+        return {method,amount};
+    });
+    const left=due-parts.reduce((sum,x)=>sum+x.amount,0);
+    const invalid=parts.some(x=>!Number.isSafeInteger(x.amount)||x.amount<=0);
+    return {parts,left,invalid,valid:!invalid&&parts.length>=2&&left===0};
 }
 export default function Payments({outletId,outletName}:{outletId:string;outletName:string}){
     const {getToken}=useAuth();
@@ -51,7 +68,9 @@ export default function Payments({outletId,outletName}:{outletId:string;outletNa
     const [confirming,confirm]=useState(false);
     const due=order?.snapshot.payable??0;
     const received=method==="Cash"?(/^\d+(?:\.\d{1,2})?$/.test(cash)?Math.round(Number(cash)*100):NaN):due;
-    const valid=Number.isSafeInteger(received)&&received>=due&&(due>0||received===0);
+    const [values,setValues]=useState(blank);
+    const split=splitSummary(values,due);
+    const valid=method==="Split"?split.valid:Number.isSafeInteger(received)&&received>=due&&(due>0||received===0);
     async function request(path:string,body?:object){
         const token=await getToken();
         const base=process.env.NEXT_PUBLIC_API_URL?.trim().replace(/\/+$/,"");
@@ -77,7 +96,7 @@ export default function Payments({outletId,outletName}:{outletId:string;outletNa
         if(!order||busy||!valid||!confirming)return;
         setBusy(true);
         try{
-            const {row}=await request("/"+order._id,{expected:due,method,received});
+            const {row}=await request("/"+order._id,{editNo:order.editNo??0,expected:due,method,...(method==="Split"?{parts:split.parts}:{received})});
             if(row?._id!==order._id||row.paymentStatus!=="PAID"||!row.payment)throw Error();
             select(row);setPaid(true);setPage(0);
         }catch{select(null);setRows([]);setMore(false);setError("Payment unconfirmed. Check Receipts before collecting or retrying.");}
@@ -106,9 +125,20 @@ export default function Payments({outletId,outletName}:{outletId:string;outletNa
             {busy?<p role="status">Please wait…</p>:order?<>
                 <pre>{bill(order,outletName)}</pre>
                 {order.paymentStatus==="PAID"?<button className={s.primary} onClick={()=>print(order)}>Print receipt</button>:<>
-                    <nav>{["Cash","UPI","Card"].map(m=><button key={m} aria-pressed={method===m}
+                    <nav>{[...channels,"Split"].map(m=><button key={m} aria-pressed={method===m}
                         disabled={confirming||(!due&&m!=="Cash")} onClick={()=>setMethod(m)}>{m}</button>)}</nav>
-                    {method==="Cash"?<label>Cash received (₹)
+                    {method==="Split"?<section>
+                        <strong>Split {rs(due)}</strong>
+                        <small>Enter exact amounts for two or three methods. Leave unused fields blank. Give any cash change separately.</small>
+                        {channels.map(m=><label key={m}>{m} (₹)
+                            <input disabled={confirming} inputMode="decimal" placeholder="0.00" value={values[m]}
+                                onChange={e=>setValues({...values,[m]:e.target.value})}/>
+                        </label>)}
+                        <p aria-live="polite">{split.invalid?"Use positive amounts with up to two decimal places.":
+                            split.left<0?"Over by "+rs(-split.left):split.left>0?"Remaining "+rs(split.left):
+                            split.valid?"Balanced · "+rs(due):"Choose at least two methods."}</p>
+                        <small>Verify each payment before confirming. This records all amounts together and does not process transactions.</small>
+                    </section>:method==="Cash"?<label>Cash received (₹)
                         <input disabled={confirming} value={cash} inputMode="decimal" onChange={e=>setCash(e.target.value)}/>
                         {valid?"Change due "+rs(received-due):"Enter at least "+rs(due)+" with up to two decimal places."}
                     </label>:<p>Verify the {method} payment on your merchant device first. This only records the payment.</p>}
@@ -120,7 +150,7 @@ export default function Payments({outletId,outletName}:{outletId:string;outletNa
             </>:<>
                 {!rows.length&&!error&&<p>{paid?"No receipts here.":"No unpaid orders here."}</p>}
                 {rows.map(o=><button key={o._id} className={s.item} onClick={()=>{
-                    select(o);setMethod("Cash");setCash((o.snapshot.payable/100).toFixed(2));confirm(false);setError("");
+                    select(o);setValues(blank);setMethod("Cash");setCash((o.snapshot.payable/100).toFixed(2));confirm(false);setError("");
                 }}><strong>{refNo(o)} · {label(o)} · {rs(o.snapshot.payable)}</strong>
                     <small>{when(o.createdAt)} · {o.status} · {o.payment?.method??o.paymentStatus}</small></button>)}
                 {page>0&&<button onClick={()=>list(paid,page-1)}>Previous</button>}

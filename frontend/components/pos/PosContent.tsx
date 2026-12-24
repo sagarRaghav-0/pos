@@ -1,4 +1,5 @@
 "use client";
+import HeldOrders,{type Claim,type HoldDraft} from "./HeldOrders";
 import OrderHistory from "./OrderHistory";
 import Payments from "./Payments";
 import { OrderAction } from "./OrderAction";
@@ -166,7 +167,9 @@ function draftTotals(subtotal: number, fee: number | null, settings: DraftAdjust
     return { discount, tax, payable };
 }
 
-function Billing({ menu, outletName, initialPolicy }: { menu: Menu; outletName: string; initialPolicy: RuleData }) {
+function Billing({ menu:initialMenu, outletName, initialPolicy }: { menu: Menu; outletName: string; initialPolicy: RuleData }) {
+    const [menu,setMenu]=useState(initialMenu);
+    const [claim,setClaim]=useState<Claim|null>(null);
     const [category, setCategory] = useState("");
     const [search, setSearch] = useState("");
     const [selection, setSelection] = useState<Selection | null>(null);
@@ -185,6 +188,15 @@ function Billing({ menu, outletName, initialPolicy }: { menu: Menu; outletName: 
         payable: undefined, tax: undefined, discount: undefined }
         : draftTotals(subtotal, cart.length ? fee : 0, { ...adjustments, taxMode: rules.taxMode, rate: String(rules.taxBps / 100) });
     const amount = bill.payable ?? null;
+    const draft:HoldDraft|null=cart.length && amount!==null && fee!==null && discountValue!==null?{
+                                mode, table: mode === "Dine-in" ? details.table : "",
+                                name: mode === "Dine-in" ? "" : details.name,
+                                phone: mode === "Dine-in" ? "" : details.phone,
+                                address: delivery ? details.address : "", fee, version: rules.version,
+                                discountMode: adjustments.discountMode, discount: discountValue,
+                                lines: cart.map(({ productId, variantId, quantity, choices }) =>
+                                    ({ productId, variantId, quantity, choices })),
+                            }:null;
     function updateDetail(key: keyof typeof blankDetails, value: string) {
         setDetails(previous => ({ ...previous, [key]: value }));
     }
@@ -213,7 +225,7 @@ function Billing({ menu, outletName, initialPolicy }: { menu: Menu; outletName: 
                     <span className={s.branch}><Store size={16} />{outletName}</span>
                 </div>
                 <Payments outletId={menu.outletId} outletName={outletName} />
-                <OrderHistory outletId={menu.outletId} outletName={outletName} />
+                <OrderHistory menu={menu} outletId={menu.outletId} outletName={outletName} />
                 <label className={s.search}><Search size={19} />
                     <input aria-label="Search products" type="search" placeholder="Search products…" value={search} onChange={e => setSearch(e.target.value)} />
                 </label>
@@ -244,6 +256,18 @@ function Billing({ menu, outletName, initialPolicy }: { menu: Menu; outletName: 
             <aside ref={order} className={s.order} aria-label="Current order">
                 <div className={s.row}><h2 className="font-anton text-2xl">Current order</h2>
                     <span className={s.count} aria-live="polite">{count} {count === 1 ? "item" : "items"}</span></div>
+                <HeldOrders key={claim?.id??"new"} outletId={menu.outletId} draft={draft} claim={claim} locked={locked}
+                    empty={!cart.length&&!Object.values(details).some(Boolean)}
+                    clear={message=>{
+                        setClaim(null);setCart([]);setDetails(blankDetails);setMode("Dine-in");
+                        setAdjustments(noAdjustments);setReceipt(message);setSearch("");setCategory("");
+                    }}
+                    resume={(lease,d,lines,fresh,current)=>{
+                        setMenu(fresh);setPolicy(current);setClaim(lease);setCart(lines);setMode(d.mode);
+                        setDetails({name:d.name,table:d.table,address:d.address,phone:d.phone,fee:d.fee?(d.fee/100).toFixed(2):""});
+                        setAdjustments({...noAdjustments,discountMode:d.discountMode,discount:d.discount?(d.discount/100).toFixed(2):""});
+                        setSearch("");setCategory("");setReceipt("");order.current?.scrollTo({top:0});
+                    }}/>
                 {receipt && <div role="status" className="my-3 rounded-xl bg-green-50 p-3 text-sm font-bold text-green-900">Last saved · {receipt}</div>}
                 <div inert={locked}>
                 <RuleEditor data={policy} apply={setPolicy} />
@@ -330,19 +354,11 @@ function Billing({ menu, outletName, initialPolicy }: { menu: Menu; outletName: 
                     {cart.length > 0 && <div className={s.row} aria-live="polite">
                         <strong>Total</strong><b>{amount === null ? "—" : money(amount)}</b>
                     </div>}
-                    {cart.length > 0 && amount !== null && fee !== null && discountValue !== null &&
+                    {draft && amount !== null &&
                         <OrderAction outletId={menu.outletId} lock={setLocked} cart={cart} expected={amount}
-                            draft={{
-                                mode, table: mode === "Dine-in" ? details.table : "",
-                                name: mode === "Dine-in" ? "" : details.name,
-                                phone: mode === "Dine-in" ? "" : details.phone,
-                                address: delivery ? details.address : "", fee, version: rules.version,
-                                discountMode: adjustments.discountMode, discount: discountValue,
-                                lines: cart.map(({ productId, variantId, quantity, choices }) =>
-                                    ({ productId, variantId, quantity, choices })),
-                            }}
+                            draft={draft} claim={claim??undefined}
                             saved={message => {
-                                setReceipt(message.replace(/ · Unpaid$/, "")); setCart([]); setAdjustments(noAdjustments);
+                                setClaim(null); setReceipt(message.replace(/ · Unpaid$/, "")); setCart([]); setAdjustments(noAdjustments);
                                 setDetails(blankDetails); setLocked(false);
                                 order.current?.scrollTo({ top: 0 });
                             }} />}

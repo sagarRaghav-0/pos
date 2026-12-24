@@ -18,8 +18,8 @@ reportRoutes.get("/",requireBusinessAccess("OWNER","MANAGER"),async(req,res)=>{
     catch{res.status(400).json({message:"Choose 1 to 366 calendar days in order."});return;}
     try{
         const stats=report(span),within={$gte:span.start,$lt:span.end};
-        const cursor=Order.find({businessId,outletId,$or:[{createdAt:within},{"payment.at":within}]})
-            .select("createdAt status paymentStatus payment.method payment.at payment.amount snapshot.subtotal snapshot.discount snapshot.deliveryPaise snapshot.tax snapshot.rules.taxMode snapshot.payable snapshot.lines.name snapshot.lines.quantity snapshot.lines.productId snapshot.lines.linePaise")
+        const cursor=Order.find({businessId,outletId,$or:[{createdAt:within},{"payment.at":within},{"cancellation.refunds.at":within}]})
+            .select("cancellation.refunds.at cancellation.refunds.amount cancellation.refundDue createdAt status paymentStatus payment.parts payment.method payment.at payment.amount snapshot.subtotal snapshot.discount snapshot.deliveryPaise snapshot.tax snapshot.rules.taxMode snapshot.payable snapshot.lines.name snapshot.lines.quantity snapshot.lines.productId snapshot.lines.linePaise")
             .maxTimeMS(20000).lean().cursor();
         for await(const row of cursor)stats.add(row as unknown as RecordRow);
         res.json({outletId,from,to,...stats.finish()});

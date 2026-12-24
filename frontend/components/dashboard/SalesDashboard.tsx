@@ -1,4 +1,11 @@
 "use client";
+import StockAudits from "./StockAudits";
+import StockTransfers from "./StockTransfers";
+import InventoryReports from "./InventoryReports";
+import FoodCost from "./FoodCost";
+import StockAlerts from "./StockAlerts";
+import AddonMappings from "../inventory/AddonMappings";
+import Recipes from "../inventory/Recipes";
 import Purchases from "../inventory/Purchases";
 import OutletStock from "../inventory/OutletStock";
 import Ingredients from "../inventory/Ingredients";
@@ -8,7 +15,7 @@ import {useEffect,useRef,useState} from "react";
 import s from "./SalesDashboard.module.css";
 
 type Day={
-    date:string;orders:number;paid:number;unpaid:number;cancelled:number;cancelledValue:number;
+    date:string;orders:number;paid:number;unpaid:number;cancelled:number;cancelledValue:number;refundDue:number;
     collected:number;discount:number;tax:number;methods:Record<string,number>;
     top:{name:string;units:number}[];
     recent:{ref:string;time:string;mode:string;status:string;amount:number;payment:string}[];
@@ -64,7 +71,8 @@ function View({outletId,outletName}:Props){
     const peak=Math.max(1,...(data?.days.map(x=>x.collected)??[]));
     return <div className={s.root}>
         <header><div><h2>{outletName}</h2><small>{data?"Updated "+clock(data.asOf)+" IST · Every 30 seconds":"Sales overview"}</small></div>
-            <div className="flex flex-wrap gap-2"><Ingredients outletId={outletId} /><OutletStock outletId={outletId} outletName={outletName} /><Purchases outletId={outletId} outletName={outletName} /><SalesReports outletId={outletId} outletName={outletName} /><button type="button" onClick={()=>reload(n=>n+1)}>Refresh</button></div></header>
+            <div className="flex flex-wrap gap-2"><Ingredients outletId={outletId} /><OutletStock outletId={outletId} outletName={outletName} /><Purchases outletId={outletId} outletName={outletName} /><Recipes outletId={outletId} outletName={outletName} /><AddonMappings outletId={outletId} outletName={outletName} /><SalesReports outletId={outletId} outletName={outletName} /><FoodCost outletId={outletId} outletName={outletName} /><InventoryReports outletId={outletId} outletName={outletName} /><StockTransfers key={outletId} outletId={outletId} outletName={outletName} /><StockAudits key={"audit-"+outletId} outletId={outletId} outletName={outletName} /><button type="button" onClick={()=>reload(n=>n+1)}>Refresh</button></div></header>
+        <StockAlerts outletId={outletId} outletName={outletName} version={version} />
         {error&&<p role="alert">{error}</p>}
         {!data&&!error&&<p role="status">Loading sales…</p>}
         {data&&d&&k&&<>
@@ -77,7 +85,8 @@ function View({outletId,outletName}:Props){
                 <article><span>Average paid bill</span><strong>{d.paid?money(Math.round(d.collected/d.paid)):"—"}</strong><small>Includes tax and delivery</small></article>
                 <article><span>Cancelled orders</span><strong>{d.cancelled}</strong><small>{money(d.cancelledValue)} excluded</small></article>
             </div>
-            <div className={s.panels}>
+            {d.refundDue>0&&<p role="status">Refunds due on payments from this period · <strong>{money(d.refundDue)}</strong>. Collections exclude cancelled sales. Record returned amounts in Order history.</p>}
+                <div className={s.panels}>
                 <article><h3>Daily collections</h3><small>Choose a day to see its figures</small>
                     <div className={s.bars}>{data.days.map((x,i)=>
                         <button type="button" key={x.date} aria-pressed={x===d} title={money(x.collected)}

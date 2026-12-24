@@ -22,7 +22,7 @@ export function filters(q:Record<string,unknown>){
     const ref=value("ref").replace(/^#/,"").toLowerCase(),table=value("table");
     const from=value("from"),to=value("to");
     if((payment==="UNPAID"&&status==="CANCELLED") || !["","PLACED","PREPARING","READY","HANDED_OFF","CANCELLED"].includes(status) ||
-        !["","UNPAID","PAID","Cash","UPI","Card"].includes(payment) ||
+        !["","UNPAID","PAID","Cash","UPI","Card","Split"].includes(payment) ||
         (ref && !/^[a-f0-9-]{1,36}$/.test(ref)) || table.length>24 ||
         !Number.isSafeInteger(page)||page<0||page>100000 || (from&&to&&from>to))throw Error();
     const createdAt={...(from&&{$gte:new Date(day(from))}),...(to&&{$lt:new Date(day(to)+86400000)})};

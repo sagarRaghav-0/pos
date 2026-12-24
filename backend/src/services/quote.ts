@@ -71,10 +71,17 @@ export function quote(raw: unknown, menu: Catalog, rules: Rules) {
     const kind = data.discountMode;
     const value = integer(data.discount);
     check((kind === "Percent" || kind === "Fixed") && discountAllowed(subtotal,kind,value,rules), "Discount exceeds the business limit.");
+    const amounts=calculateAmounts(subtotal,kind,value,deliveryPaise,rules);
+    return { mode, table, name, phone, address, lines, currency:"INR", rules, discountMode:kind as "Percent"|"Fixed", discountInput:value,
+        deliveryPaise,...amounts };
+}
+
+export function calculateAmounts(subtotal:number, kind:"Percent"|"Fixed", value:number, deliveryPaise:number, rules:Rules){
+    integer(subtotal);
+    check(discountAllowed(subtotal,kind,value,rules),"Discount exceeds the business limit.");
     const discount = kind === "Fixed" ? value : ratio(subtotal,value);
     const net = subtotal - discount;
     const tax = ratio(net, rules.taxBps, rules.taxMode === "Included" ? 10000 + rules.taxBps : 10000);
     const payable = integer(net + deliveryPaise + (rules.taxMode === "Added" ? tax : 0));
-    return { mode, table, name, phone, address, lines, currency:"INR", rules, discountMode:kind, discountInput:value,
-        subtotal, discount, tax, deliveryPaise, payable };
+    return {subtotal,discount,tax,payable};
 }

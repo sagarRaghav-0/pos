@@ -1,3 +1,8 @@
+import {Held,closeCart} from "./holds.routes";
+import {owned} from "../services/holds";
+import {randomUUID} from "node:crypto";
+import {addItems,appendRound,additionFilter} from "../services/rounds";
+import { editFilter, revise } from "../services/orderEdit";
 import { createHash } from "node:crypto";
 import mongoose, { Schema } from "mongoose";
 import type { Request, Response } from "express";
@@ -12,7 +17,10 @@ const orderSchema = new Schema({
     paymentStatus: {type:String,default:"UNPAID"},
     payment: {type:Schema.Types.Mixed},
     cancellation: {type:Schema.Types.Mixed},
-    kitchenHistory: [{ status: String, at: Date, by: String }],
+    editNo:{type:Number,default:0},
+    edits:[{at:Date,by:String,reason:String,previous:Schema.Types.Mixed,from:Number,to:Number}],
+    rounds:{type:Schema.Types.Mixed},
+    kitchenHistory: [{ ticketId:String, status: String, at: Date, by: String }],
     snapshot: {type:Schema.Types.Mixed,required:true},
     requestHash: {type:String,required:true},
 }, {timestamps:true});
@@ -31,7 +39,7 @@ export async function checkout(req: Request,res: Response,access: BusinessAccess
     const saving = req.path.toLowerCase().startsWith("/orders");
     const body = req.body;
     if (!body || typeof body !== "object" || Array.isArray(body) ||
-        Object.keys(body).some(k=>!(saving ? ["draft","confirmation","orderId"] : ["draft"]).includes(k))) {
+        Object.keys(body).some(k=>!(saving ? ["draft","confirmation","orderId","claim"] : ["draft","claim"]).includes(k))) {
         return reject(400,"Invalid order request.");
     }
     const orderId = body.orderId;
@@ -52,15 +60,25 @@ export async function checkout(req: Request,res: Response,access: BusinessAccess
         if(saving && await replay())return;
         const rules=await loadBillingRules(businessId);
         const snapshot=quote(body.draft,menu,rules);
-        const confirmation=digest({scope,snapshot});
+        if(body.claim!==undefined&&!await Held.exists(owned(access,body.claim))){
+            return reject(409,"Cart no longer reserved. Reload held orders.");
+        }
+        const confirmation=digest({scope,snapshot,claim:body.claim});
         if(!saving){
             res.json({success:true,data:{outletId,confirmation,snapshot}});
             return;
         }
         if(confirmation!==body.confirmation)return reject(409,"Prices or selections changed. Review the current menu.");
         try{
-            await Order.create({_id:orderId,...scope,snapshot,requestHash});
+            const record={_id:orderId,...scope,snapshot,requestHash};
+            if(body.claim===undefined)await Order.create(record);
+            else await mongoose.connection.transaction(async session=>{
+                const closed=await Held.updateOne(owned(access,body.claim),closeCart(createdBy,orderId),{session});
+                if(closed.modifiedCount!==1)throw new BillError("Already placed or reservation expired. Check order history.");
+                await Order.create([record],{session,ordered:true});
+            });
         }catch(e){
+            if(body.claim!==undefined && await replay())return;
             if((e as {code?:number} | null)?.code===11000 && await replay())return;
             throw e;
         }
@@ -68,5 +86,68 @@ export async function checkout(req: Request,res: Response,access: BusinessAccess
     } catch(e) {
         if(e instanceof BillError)return reject(400,e.message);
         reject(500,"Unable to confirm this request. Retry with the same reference.");
+    }
+}
+
+export async function editCheckout(req: Request,res: Response,access: BusinessAccess,menu: Parameters<typeof quote>[1]){
+    const {businessId,outletId,userId}=access;
+    const {id,editNo,lines,reason,confirmation}=req.body??{};
+    const fail=(status:number,message:string)=>res.status(status).json({success:false,message});
+    if(typeof id!=="string"||!/^[a-f0-9-]{36}$/.test(id)||typeof reason!=="string"||
+       reason.trim().length<3||reason.length>200||!Number.isSafeInteger(editNo)||editNo>=50){
+        fail(400,"Check the order, reason and 50-edit limit.");return;
+    }
+    const conflict=()=>fail(409,"Order changed or closed. Go back and refresh order history.");
+    try{
+        const filter=editFilter(businessId,outletId,id,editNo);
+        const order=await Order.findOne(filter).select("snapshot").lean();
+        if(!order){conflict();return;}
+        const snapshot=revise(order.snapshot,lines,menu,await loadBillingRules(businessId));
+        const token=digest({filter,userId,reason,snapshot});
+        const {subtotal,tax,discount,deliveryPaise,payable}=snapshot;
+        if(confirmation===undefined){
+            res.json({outletId,confirmation:token,summary:{lines:snapshot.lines,subtotal,tax,discount,deliveryPaise,payable}});
+            return;
+        }
+        if(confirmation!==token){fail(409,"Prices or details changed. Review again.");return;}
+        const previous=order.snapshot;
+        const result=await Order.updateOne(filter,{
+            $set:{snapshot},$inc:{editNo:1,__v:1},
+            $push:{edits:{at:new Date(),by:userId,reason:reason.trim(),previous,from:previous.payable,to:payable}}
+        });
+        if(result.modifiedCount!==1){conflict();return;}
+        res.json({outletId,updated:id,payable});
+    }catch(error){
+        if(error instanceof BillError){fail(400,error.message);return;}
+        fail(500,"Update unconfirmed. Refresh history before retrying.");
+    }
+}
+
+export async function addCheckout(req:Request,res:Response,access:BusinessAccess,menu:Parameters<typeof quote>[1]){
+    const {businessId,outletId,userId}=access;
+    const {id,editNo,lines,confirmation}=req.body??{};
+    const fail=(code:number,message:string)=>{res.status(code).json({success:false,message});};
+    const conflict=()=>fail(409,"Order changed or closed. Refresh order history before adding anything else.");
+    if(typeof id!=="string"||!/^[a-f0-9-]{36}$/.test(id))return fail(400,"Check the order reference.");
+    try{
+        const filter=additionFilter(businessId,outletId,id,editNo);
+        const order=await Order.findOne(filter).select("createdAt status rounds snapshot __v").lean();
+        if(!order)return conflict();
+        const {snapshot,summary}=addItems(order,lines,menu,await loadBillingRules(businessId));
+        const token=digest({filter,userId,summary});
+        if(confirmation===undefined){
+            res.json({outletId,summary,confirmation:token});return;
+        }
+        if(confirmation!==token)return fail(409,"Review the new bill again. Menu prices or items changed.");
+        const ticketId=randomUUID();
+        const rounds=appendRound(order,snapshot,ticketId,userId,new Date());
+        const result=await Order.updateOne({...filter,__v:order.__v},{
+            $set:{snapshot,rounds,status:"PREPARING"},$inc:{editNo:1,__v:1}
+        });
+        if(result.modifiedCount!==1)return conflict();
+        res.json({outletId,updated:id,ticketId,payable:snapshot.payable});
+    }catch(e){
+        if(e instanceof BillError)return fail(400,e.message);
+        fail(500,"Addition unconfirmed. Check history before retrying.");
     }
 }

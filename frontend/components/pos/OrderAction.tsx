@@ -11,11 +11,12 @@ type Draft = {
     lines: Pick<Line,"productId"|"variantId"|"quantity"|"choices">[];
 };
 type Props = {
+    claim?:{id:string;token:string};
     outletId: string; draft: Draft; cart: Line[]; expected: number;
     lock: (value:boolean)=>void; saved: (message:string)=>void;
 };
 type Review = { payload:string; confirmation:string; orderId:string };
-export function OrderAction({outletId,draft,cart,expected,lock,saved}: Props) {
+export function OrderAction({claim,outletId,draft,cart,expected,lock,saved}: Props) {
     const {getToken}=useAuth();
     const payload=JSON.stringify(draft);
     const [review,setReview]=useState<Review|null>(null);
@@ -35,7 +36,7 @@ export function OrderAction({outletId,draft,cart,expected,lock,saved}: Props) {
             const token=await getToken();
             const base=process.env.NEXT_PUBLIC_API_URL?.trim().replace(/\/+$/,"");
             if(!base || !token)throw Error("Check your sign-in and API settings.");
-            const body=checked ? {draft,confirmation:checked.confirmation,orderId:checked.orderId} : {draft};
+            const body=checked ? {draft,claim,confirmation:checked.confirmation,orderId:checked.orderId} : {draft,claim};
             if(checked)keepLocked=true;
             const response=await fetch(base+"/api/outlets/"+outletId+"/pos/"+(checked?"orders":"quote"),{
                 method:"POST",signal:ctrl.signal,cache:"no-store",

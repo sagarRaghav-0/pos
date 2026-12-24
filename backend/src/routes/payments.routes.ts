@@ -1,3 +1,4 @@
+import { editVersion } from "../services/orderEdit";
 import { Router } from "express";
 import { Order } from "./saveOrder";
 import { requireBusinessAccess, type BusinessAccess } from "../middlewares/business.middleware";
@@ -15,7 +16,7 @@ paymentRoutes.use((req,res,next)=>{
     next();
 });
 const stages = ["PLACED","PREPARING","READY","HANDED_OFF"];
-const fields = "createdAt status paymentStatus payment snapshot.mode snapshot.table snapshot.lines snapshot.rules snapshot.subtotal snapshot.tax snapshot.discount snapshot.deliveryPaise snapshot.payable";
+const fields = "cancellation.refunds.method cancellation.refunds.at cancellation.refunds.amount cancellation.refundDue editNo createdAt status paymentStatus payment snapshot.mode snapshot.table snapshot.lines snapshot.rules snapshot.subtotal snapshot.tax snapshot.discount snapshot.deliveryPaise snapshot.payable";
 paymentRoutes.get("/",async(req,res)=>{
     const {outletId,businessId}:BusinessAccess=res.locals.businessAccess;
     const state = req.query.state;
@@ -24,7 +25,7 @@ paymentRoutes.get("/",async(req,res)=>{
         res.status(400).json({message:"Invalid payment filter."});return;
     }
     try{
-        const rows=await Order.find({businessId,outletId,paymentStatus:state,status:{$in:stages}})
+        const rows=await Order.find({businessId,outletId,paymentStatus:state,status:{$in:state==="PAID"?[...stages,"CANCELLED"]:stages}})
             .select(fields).sort({createdAt:-1,_id:-1}).skip(page*20).limit(21).lean();
         res.json({outletId,rows:rows.slice(0,20),more:rows.length>20});
     }catch{res.status(500).json({message:"Unable to load orders."});}
@@ -35,12 +36,14 @@ paymentRoutes.post("/:id",async(req,res)=>{
     if(typeof id!=="string" || !/^[a-f0-9-]{36}$/.test(id)){
         res.status(400).json({message:"Check order ID."});return;
     }
-    const filter={_id:id,businessId,outletId,paymentStatus:"UNPAID",status:{$in:stages}};
+    const {editNo=0,...body}=req.body??{};
+    if(!Number.isSafeInteger(editNo)||editNo<0){res.status(400).json({message:"Refresh payments."});return;}
+    const filter={...editVersion(editNo),_id:id,businessId,outletId,paymentStatus:"UNPAID",status:{$in:stages}};
     try{
         const order=await Order.findOne(filter).select("snapshot.payable").lean();
         if(!order){res.status(409).json({message:"Order unavailable or already paid. Check Receipts."});return;}
         const due=order.snapshot.payable;
-        const amounts=settlement(req.body,due);
+        const amounts=settlement(body,due);
         if(!amounts){res.status(400).json({message:"Check amount and payment method."});return;}
         const payment={...amounts,at:new Date(),by:userId};
         const row=await Order.findOneAndUpdate({...filter,"snapshot.payable":due},

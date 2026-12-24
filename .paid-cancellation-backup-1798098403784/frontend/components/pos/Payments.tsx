@@ -1,0 +1,131 @@
+"use client";
+import { useAuth } from "@clerk/nextjs";
+import { useRef, useState } from "react";
+import s from "./Payments.module.css";
+
+export type Order = {
+    editNo?:number; _id:string; createdAt:string; status:string; paymentStatus:"UNPAID"|"PAID";
+    payment?:{method:string;received:number;change:number;at:string;amount:number};
+    snapshot:{
+        mode:string; table:string; subtotal:number; discount:number; tax:number;
+        rules:{taxMode:string;taxBps:number}; deliveryPaise:number; payable:number;
+        lines:{productId:string;quantity:number;name:string;variant:{variantId:string;name:string};unitPaise:number;linePaise:number;
+            extras:{groupId:string;optionId:string;name:string;portions:number;pricePaise:number}[]}[];
+    };
+};
+const rs=(n:number)=>"₹"+(n/100).toFixed(2);
+const refNo=(o:Order)=>"#"+o._id.slice(0,8).toUpperCase();
+const when=(v:string)=>new Date(v).toLocaleString("en-IN",{timeZone:"Asia/Kolkata"});
+const label=(o:Order)=>o.snapshot.mode+(o.snapshot.table?" · Table "+o.snapshot.table:"");
+export function bill(o:Order,outlet:string){
+    const b=o.snapshot,p=o.payment;
+    return [
+        outlet, (p?"Payment receipt ":"Order ")+refNo(o),when(o.createdAt),label(o),
+        "-------------------------------",
+        ...b.lines.flatMap(l=>[
+            l.quantity+" × "+l.name+" · "+l.variant.name,
+            ...l.extras.map(e=>" + "+e.name+" × "+e.portions+" per item"),
+            rs(l.unitPaise)+" each    "+rs(l.linePaise)
+        ]),
+        "-------------------------------",
+        "Subtotal   "+rs(b.subtotal),"Discount  −"+rs(b.discount),
+        "Tax ("+b.rules.taxBps/100+"% "+b.rules.taxMode+") "+rs(b.tax),
+        "Delivery   "+rs(b.deliveryPaise),"Total      "+rs(b.payable),
+        ...(p?["Paid by "+p.method+"  "+rs(p.amount),when(p.at),
+            ...(p.method==="Cash"?["Received   "+rs(p.received),"Change     "+rs(p.change)]:[]),
+            "Thank you!"]:["UNPAID"])
+    ].join("\n");
+}
+export default function Payments({outletId,outletName}:{outletId:string;outletName:string}){
+    const {getToken}=useAuth();
+    const dialog=useRef<HTMLDialogElement>(null);
+    const [rows,setRows]=useState<Order[]>([]);
+    const [order,select]=useState<Order|null>(null);
+    const [paid,setPaid]=useState(false);
+    const [page,setPage]=useState(0);
+    const [more,setMore]=useState(false);
+    const [busy,setBusy]=useState(false);
+    const [error,setError]=useState("");
+    const [method,setMethod]=useState("Cash");
+    const [cash,setCash]=useState("");
+    const [confirming,confirm]=useState(false);
+    const due=order?.snapshot.payable??0;
+    const received=method==="Cash"?(/^\d+(?:\.\d{1,2})?$/.test(cash)?Math.round(Number(cash)*100):NaN):due;
+    const valid=Number.isSafeInteger(received)&&received>=due&&(due>0||received===0);
+    async function request(path:string,body?:object){
+        const token=await getToken();
+        const base=process.env.NEXT_PUBLIC_API_URL?.trim().replace(/\/+$/,"");
+        if(!base||!token) throw Error();
+        const r=await fetch(base+"/api/outlets/"+outletId+"/pos/payments"+path,{
+            method:body?"POST":"GET",cache:"no-store",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},
+            body:body?JSON.stringify(body):undefined
+        });
+        const data=await r.json();
+        if(!r.ok||data.outletId!==outletId)throw Error();
+        return data;
+    }
+    async function list(history:boolean,n=0){
+        setBusy(true);setError("");select(null);setRows([]);setMore(false);setPage(n);setPaid(history);
+        try{
+            const result=await request("?state="+(history?"PAID":"UNPAID")+"&page="+n);
+            if(!Array.isArray(result.rows))throw Error();
+            setRows(result.rows);setMore(result.more);
+        }catch{setError("Could not load orders. Refresh to try again.");}
+        finally{setBusy(false);}
+    }
+    async function save(){
+        if(!order||busy||!valid||!confirming)return;
+        setBusy(true);
+        try{
+            const {row}=await request("/"+order._id,{editNo:order.editNo??0,expected:due,method,received});
+            if(row?._id!==order._id||row.paymentStatus!=="PAID"||!row.payment)throw Error();
+            select(row);setPaid(true);setPage(0);
+        }catch{select(null);setRows([]);setMore(false);setError("Payment unconfirmed. Check Receipts before collecting or retrying.");}
+        finally{setBusy(false);confirm(false);}
+    }
+    function print(o:Order){
+        const w=window.open("","_blank","width=440,height=680");
+        if(!w){setError("Allow pop-ups to print.");return;}
+        w.opener=null;
+        w.document.title="Receipt "+refNo(o);
+        const pre=w.document.createElement("pre");
+        pre.style.cssText="width:70mm;max-width:100%;white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.5 monospace";
+        pre.textContent=bill(o,outletName);
+        w.document.body.append(pre);w.focus();w.print();
+    }
+    return <>
+        <button className={s.launch} type="button" onClick={()=>{dialog.current?.showModal();void list(false);}}>Payments &amp; receipts</button>
+        <dialog ref={dialog} className={s.box} aria-label="Payments and receipts" onCancel={e=>{if(busy)e.preventDefault();}}>
+            <header><strong>{outletName}</strong><button disabled={busy} onClick={()=>dialog.current?.close()}>Close</button></header>
+            <nav>
+                <button disabled={busy} aria-pressed={!paid} onClick={()=>list(false)}>Unpaid</button>
+                <button disabled={busy} aria-pressed={paid} onClick={()=>list(true)}>Receipts</button>
+                <button disabled={busy} onClick={()=>list(paid,page)}>Refresh</button>
+            </nav>
+            {error&&<p role="alert">{error}</p>}
+            {busy?<p role="status">Please wait…</p>:order?<>
+                <pre>{bill(order,outletName)}</pre>
+                {order.paymentStatus==="PAID"?<button className={s.primary} onClick={()=>print(order)}>Print receipt</button>:<>
+                    <nav>{["Cash","UPI","Card"].map(m=><button key={m} aria-pressed={method===m}
+                        disabled={confirming||(!due&&m!=="Cash")} onClick={()=>setMethod(m)}>{m}</button>)}</nav>
+                    {method==="Cash"?<label>Cash received (₹)
+                        <input disabled={confirming} value={cash} inputMode="decimal" onChange={e=>setCash(e.target.value)}/>
+                        {valid?"Change due "+rs(received-due):"Enter at least "+rs(due)+" with up to two decimal places."}
+                    </label>:<p>Verify the {method} payment on your merchant device first. This only records the payment.</p>}
+                    {confirming?<><p>Confirm you received {rs(received)} by {method} for {refNo(order)}.</p>
+                        <button className={s.primary} onClick={save}>Confirm payment · {rs(due)}</button>
+                        <button onClick={()=>confirm(false)}>Go back</button></>:
+                        <button className={s.primary} disabled={!valid} onClick={()=>confirm(true)}>Review payment</button>}
+                </>}
+            </>:<>
+                {!rows.length&&!error&&<p>{paid?"No receipts here.":"No unpaid orders here."}</p>}
+                {rows.map(o=><button key={o._id} className={s.item} onClick={()=>{
+                    select(o);setMethod("Cash");setCash((o.snapshot.payable/100).toFixed(2));confirm(false);setError("");
+                }}><strong>{refNo(o)} · {label(o)} · {rs(o.snapshot.payable)}</strong>
+                    <small>{when(o.createdAt)} · {o.status} · {o.payment?.method??o.paymentStatus}</small></button>)}
+                {page>0&&<button onClick={()=>list(paid,page-1)}>Previous</button>}
+                {more&&<button onClick={()=>list(paid,page+1)}>Next</button>}
+            </>}
+        </dialog>
+    </>;
+}

@@ -1,0 +1,17 @@
+import {test} from "node:test";
+import {strict as assert} from "node:assert";
+import {reorderPlan} from "../src/services/reorders";
+const pizza={id:"p",name:"Base",unit:"pcs"};
+const row={ingredientId:"p",balance:20000,minimum:5000,valuePaise:20000,unit:"pcs"};
+const plan=(patch:Partial<typeof row>)=>reorderPlan([pizza],[{...row,...patch}]);
+test("healthy",()=>assert.equal(plan({}).rows[0].suggested,0));
+test("at minimum",()=>{const p=plan({minimum:20000});assert.deepEqual([p.low,p.rows[0].suggested,p.subtotal],[1,20000,20000]);});
+test("below minimum",()=>assert.equal(plan({minimum:25000}).subtotal,30000));
+test("zero stock",()=>{const p=plan({balance:0,valuePaise:0});assert.deepEqual([p.out,p.rows[0].suggested,p.unpriced],[1,10000,1]);});
+test("no target",()=>assert.equal(plan({balance:0,minimum:0,valuePaise:0}).rows[0].suggested,null));
+test("unset is separate",()=>{const p=reorderPlan([pizza],[]);assert.deepEqual([p.unset,p.low,p.out],[1,0,0]);});
+test("unknown price",()=>assert.equal(reorderPlan([pizza],[{...row,minimum:20000,valuePaise:null}]).unpriced,1));
+test("ignore unrelated balances",()=>assert.equal(reorderPlan([], [row]).rows.length,0));
+test("fractional grams rounded to paise",()=>assert.equal(reorderPlan([{...pizza,unit:"g"}],[{...row,unit:"g",balance:3000,minimum:3250,valuePaise:100}]).subtotal,117));
+test("no fractional pieces",()=>assert.throws(()=>plan({balance:2500})));
+test("no negative stock",()=>assert.throws(()=>plan({balance:-1000})));

@@ -4,7 +4,7 @@ import {useRef,useState} from "react";
 import s from "./SalesReports.module.css";
 const methods=["Cash","UPI","Card"] as const;
 type Method=typeof methods[number];
-type Totals={orders:number;cancelled:number;cancelledValue:number;unpaid:number;paid:number;
+type Totals={orders:number;cancelled:number;cancelledValue:number;refunded:number;refundDue:number;unpaid:number;paid:number;
     subtotal:number;discount:number;addedTax:number;includedTax:number;delivery:number;collected:number;
     methods:Record<Method,number>;counts:Record<Method,number>};
 type Data={outletId:string;from:string;to:string;total:Totals;days:(Totals&{date:string})[];
@@ -25,9 +25,9 @@ function download(d:Data,products:boolean){
         ["Outlet ID","From IST","Through IST","Product ID","Product","Units","Gross items INR"],
         ...d.products.map(x=>[d.outletId,d.from,d.to,x.id,x.name,x.units,decimal(x.gross)])
     ]:[
-        ["Outlet ID","Date IST","Placed","Cancelled","Cancelled value INR","Still unpaid","Paid","Item subtotal INR","Discount INR","Added tax INR","Included tax INR","Delivery INR","Collected INR",...methods.flatMap(m=>[m+" count",m+" INR"])],
+        ["Outlet ID","Date IST","Placed","Cancelled","Cancelled value INR","Still unpaid","Paid","Item subtotal INR","Discount INR","Added tax INR","Included tax INR","Delivery INR","Collected INR","Refund due by payment date INR","Refunds recorded INR",...methods.flatMap(m=>[m+" count",m+" INR"])],
         ...d.days.map(x=>[d.outletId,x.date,x.orders,x.cancelled,decimal(x.cancelledValue),x.unpaid,x.paid,
-            ...[x.subtotal,x.discount,x.addedTax,x.includedTax,x.delivery,x.collected].map(decimal),
+            ...[x.subtotal,x.discount,x.addedTax,x.includedTax,x.delivery,x.collected,x.refundDue,x.refunded].map(decimal),
             ...methods.flatMap(m=>[x.counts[m],decimal(x.methods[m])])])
     ];
     const url=URL.createObjectURL(new Blob([csv(rows)],{type:"text/csv;charset=utf-8"}));
@@ -84,6 +84,8 @@ export default function SalesReports({outletId,outletName}:{outletId:string;outl
                     <div>Cancelled<strong>{t.cancelled}</strong>{money(t.cancelledValue)} excluded</div>
                     <div>Average paid bill<strong>{t.paid?money(Math.round(t.collected/t.paid)):"—"}</strong>Per payment</div>
                 </div>
+                {t.refunded>0&&<p>Refunds recorded during this period · <strong>{money(t.refunded)}</strong>. Cancelled sales are already excluded from collections.</p>}
+                {t.refundDue>0&&<p role="status">Refunds due on payments from this period · <strong>{money(t.refundDue)}</strong>. Collections exclude cancelled sales. Record returned amounts in Order history.</p>}
                 <div className={s.split}>
                     <section><h3>Collection details</h3>
                         <p>Item subtotal <b>{money(t.subtotal)}</b></p>
@@ -92,7 +94,7 @@ export default function SalesReports({outletId,outletName}:{outletId:string;outl
                         <p>Delivery <b>{money(t.delivery)}</b></p>
                         <small>Tax already included in prices · {money(t.includedTax)}</small>
                     </section>
-                    <section><h3>Payment methods</h3>
+                    <section><h3>Payment methods</h3><small>A split bill counts once for each method used and once in paid orders.</small>
                         {methods.map(m=><p key={m}>{m} · {t.counts[m]}<b>{money(t.methods[m])}</b></p>)}
                         <p>Total <b>{money(t.collected)}</b></p>
                     </section>

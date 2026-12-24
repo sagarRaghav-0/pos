@@ -1,3 +1,4 @@
+import {allocations} from "./payments";
 const DAY=86400000, IST=19800000;
 function midnight(value:unknown){
     if(typeof value!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(value))throw Error();
@@ -12,7 +13,7 @@ export function range(from:unknown,to:unknown){
 }
 export type RecordRow={
     status:string;paymentStatus:string;createdAt:Date;
-    payment?:{method:string;amount:number;at:Date};
+    cancellation?:{refunds?:{at:Date;amount:number}[];refundDue?:number};payment?:{parts?:unknown;method:string;amount:number;at:Date};
     snapshot:{payable:number;subtotal:number;tax:number;discount:number;deliveryPaise:number;rules:{taxMode:string};
         lines:{quantity:number;productId:string;name:string;linePaise:number}[]};
 };
@@ -21,7 +22,7 @@ function sum(a:number,b:number){
     return a+b;
 }
 function empty(){
-    return {orders:0,unpaid:0,cancelled:0,cancelledValue:0,paid:0,subtotal:0,discount:0,addedTax:0,includedTax:0,delivery:0,collected:0,
+    return {orders:0,unpaid:0,cancelled:0,cancelledValue:0,refunded:0,refundDue:0,paid:0,subtotal:0,discount:0,addedTax:0,includedTax:0,delivery:0,collected:0,
         methods:{Cash:0,UPI:0,Card:0},counts:{Cash:0,UPI:0,Card:0}};
 }
 export function report({start,end}:ReturnType<typeof range>){
@@ -39,17 +40,28 @@ export function report({start,end}:ReturnType<typeof range>){
                 d.cancelled++;d.cancelledValue=sum(d.cancelledValue,b.payable);
             }else if(r.paymentStatus==="UNPAID")d.unpaid++;
         }
+        if(r.status==="CANCELLED"&&r.paymentStatus==="PAID")for(const entry of r.cancellation?.refunds??[]){
+            const recorded=byDate(entry.at);
+            if(recorded)for(const d of [recorded,total])d.refunded=sum(d.refunded,entry.amount);
+        }
+        if(r.status==="CANCELLED"&&r.paymentStatus==="PAID"&&r.payment&&r.cancellation?.refundDue){
+            const paidDay=byDate(r.payment.at);
+            if(paidDay)for(const d of [paidDay,total])d.refundDue=sum(d.refundDue,r.cancellation.refundDue);
+        }
         if(r.status==="CANCELLED"||r.paymentStatus!=="PAID")return;
         const p=r.payment;
         if(!p||!Number.isFinite(p.at.getTime()))throw Error("Missing payment");
         const day=byDate(p.at);
         if(!day)return;
-        const m=p.method,mode=b.rules.taxMode;
-        if((m!=="Cash"&&m!=="Card"&&m!=="UPI")||!["Off","Included","Added"].includes(mode))throw Error();
+        const parts=allocations(p),mode=b.rules.taxMode;
+        if(!["Off","Included","Added"].includes(mode))throw Error();
         if(p.amount!==b.payable||b.subtotal-b.discount+(mode==="Added"?b.tax:0)+b.deliveryPaise!==b.payable||
             b.lines.reduce((n,l)=>sum(n,l.linePaise),0)!==b.subtotal)throw Error("Totals do not reconcile");
         for(const d of [day,total]){
-            d.paid++;d.methods[m]=sum(d.methods[m],p.amount);d.counts[m]++;
+            d.paid++;
+            for(const {method,amount} of parts){
+                d.methods[method]=sum(d.methods[method],amount);d.counts[method]++;
+            }
             d.collected=sum(d.collected,p.amount);d.subtotal=sum(d.subtotal,b.subtotal);
             d.discount=sum(d.discount,b.discount);d.delivery=sum(d.delivery,b.deliveryPaise);
             if(mode==="Added")d.addedTax=sum(d.addedTax,b.tax);

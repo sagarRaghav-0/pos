@@ -1,0 +1,14 @@
+import {test} from "node:test";
+import {strict as assert} from "node:assert";
+import {adjust} from "../src/services/adjustments";
+const base={balance:19000,unit:"pcs",valuePaise:19000};
+const change=(n:string,k="Damaged")=>adjust(base,k,n,"Test reason");
+test("two damaged bases",()=>{const r=change("2");assert.deepEqual([r.after,r.changePaise,r.remainingPaise],[17000,-2000,17000]);});
+test("no negative balance",()=>assert.throws(()=>change("20")));
+test("reject invalid quantities",()=>{for(const n of ["0","1.2","-1","1e2",""])assert.throws(()=>change(n));});
+test("count replaces balance",()=>{assert.equal(change("21","Physical count").remainingPaise,21000);assert.equal(change("0","Physical count").remainingPaise,0);});
+test("unchanged count",()=>assert.throws(()=>change("19","Physical count")));
+test("unknown valuation",()=>assert.equal(adjust({unit:"g",balance:4950000},"Expired","50.125","Expired pack").changePaise,null));
+test("count from zero",()=>assert.equal(adjust({...base,balance:0,valuePaise:0},"Physical count","1","Found stock").remainingPaise,null));
+test("round once",()=>assert.equal(adjust({unit:"g",balance:14810000,valuePaise:567716},"Spoiled","100","Spoiled cheese").changePaise,-3833));
+test("reason and type",()=>{assert.throws(()=>adjust(base,"Expired","1"," a "));assert.throws(()=>change("1","Unknown"));});

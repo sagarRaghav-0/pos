@@ -16,7 +16,7 @@ salesRoutes.get("/",requireBusinessAccess("OWNER","MANAGER"),async(req,res)=>{
         const now=new Date(),start=weekStart(now),stats=sales(now);
         const cursor=Order.find({businessId,outletId,$or:[
             {createdAt:{$gte:start}},{"payment.at":{$gte:start}},{status:{$in:activeStages}}
-        ]}).select("createdAt status paymentStatus payment.at payment.amount payment.method snapshot.mode snapshot.payable snapshot.tax snapshot.discount snapshot.lines.name snapshot.lines.productId snapshot.lines.quantity")
+        ]}).select("cancellation.refundDue rounds createdAt status paymentStatus payment.at payment.amount payment.parts payment.method snapshot.mode snapshot.payable snapshot.tax snapshot.discount snapshot.lines.name snapshot.lines.productId snapshot.lines.quantity")
             .maxTimeMS(10000).lean().cursor();
         for await(const row of cursor)stats.add(row as unknown as SaleRow);
         res.json({outletId,...stats.report()});
