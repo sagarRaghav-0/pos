@@ -1,3 +1,5 @@
+import {postCash} from "./register.routes";
+import {cashPart} from "../services/register";
 import { editVersion } from "../services/orderEdit";
 import { Router } from "express";
 import { Order } from "./saveOrder";
@@ -46,9 +48,9 @@ paymentRoutes.post("/:id",async(req,res)=>{
         const amounts=settlement(body,due);
         if(!amounts){res.status(400).json({message:"Check amount and payment method."});return;}
         const payment={...amounts,at:new Date(),by:userId};
-        const row=await Order.findOneAndUpdate({...filter,"snapshot.payable":due},
+        const row=await postCash({businessId,outletId},"cash",cashPart(payment),async session=>Order.findOneAndUpdate({...filter,"snapshot.payable":due},
             {$set:{paymentStatus:"PAID",payment},$inc:{__v:1}},
-            {returnDocument:"after"}).select(fields).lean();
+            {returnDocument:"after",session}).select(fields).lean());
         if(!row){res.status(409).json({message:"Order changed. Check Receipts before retrying."});return;}
         res.json({outletId,row});
     }catch{res.status(500).json({message:"Payment status unknown. Check Receipts before retrying."});}

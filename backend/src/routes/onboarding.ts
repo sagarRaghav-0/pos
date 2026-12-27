@@ -1,3 +1,4 @@
+import {staffCode} from "./employees.routes";
 import { getAuth } from "@clerk/express";
 import { Router } from "express";
 import mongoose, { Schema } from "mongoose";
@@ -7,6 +8,7 @@ import { Employee } from "../models/Employee";
 import { Outlet } from "../models/Outlet";
 
 export const onboarding = Router();
+onboarding.post("/staff-code",staffCode);
 
 // Prevent duplicate first-time business creation
 const Setup = mongoose.model(

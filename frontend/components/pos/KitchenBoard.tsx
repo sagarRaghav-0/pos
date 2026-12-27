@@ -1,4 +1,6 @@
 "use client";
+import {printTickets} from "./printClient";
+import {newTickets} from "./slips";
 
 import { useAuth } from "@clerk/nextjs";
 import { Clock3, RefreshCw, Printer, ArrowRight } from "lucide-react";
@@ -26,34 +28,9 @@ export default function KitchenBoard({outletId,outletName}:Props){
     const [confirm,setConfirm]=useState("");
     const run=useRef<(ticket?:Ticket)=>void>(()=>{});
     useEffect(()=>{token.current=getToken;},[getToken]);
-    function printTicket(t:Ticket) {
-        const page=window.open("", "_blank", "width=430,height=640");
-        if(!page){setNotice("Allow pop-ups to print this ticket.");return;}
-        const ref="#"+t.id.slice(0,8).toUpperCase();
-        const doc=page.document;
-        doc.title="Kitchen "+ref;
-        const style=doc.createElement("style");
-        style.textContent="@page{margin:3mm}body{font:14px monospace;margin:0;max-width:70mm;overflow-wrap:anywhere}h2{font-size:19px}h3{border-top:1px dashed;padding-top:8px;margin-bottom:5px}p{margin:5px 0}";
-        doc.head.appendChild(style);
-        function add(tag:string,label:string){
-            const node=doc.createElement(tag);
-            node.textContent=label;
-            doc.body.appendChild(node);
-        }
-        add("h2","KOT "+ref);
-        if(t.round>1)add("p","Addition · Order #"+t.orderId.slice(0,8).toUpperCase());
-        add("p",outletName+" · "+clock.format(new Date(t.createdAt)));
-        add("h3",t.mode+(t.table?" · Table "+t.table:""));
-        for(const line of t.lines){
-            add("h3",line.quantity+" × "+line.name+" · "+line.size);
-            for(const x of line.extras)add("p","+ "+x.name+" × "+x.portions+" per item");
-        }
-        doc.close();
-        page.focus();
-        page.onafterprint=()=>page.close();
-        page.print();
-    }
     useEffect(()=>{
+        const seen=new Set<string>();
+        let initial=true;
         let disposed=false;
         let controller:AbortController|undefined;
         let saving=false;
@@ -91,6 +68,9 @@ export default function KitchenBoard({outletId,outletName}:Props){
                 const data=await request();
                 if(!Array.isArray(data.tickets))throw Error("Unexpected ticket list.");
                 if(!disposed && controller===ctrl){
+                    const additions=newTickets<Ticket>(seen,data.tickets,initial);
+                    initial=false;
+                    if(additions.length)void printTickets(outletId,outletName,token.current,additions,true,setNotice);
                     setBoard({tickets:data.tickets,canUpdate:data.canUpdate===true,time:Date.now()});
                     setError("");
                 }
@@ -136,7 +116,7 @@ export default function KitchenBoard({outletId,outletName}:Props){
                         return <article key={t.id} className={s.ticket}>
                             <div className={s.meta}><strong>#{t.id.slice(0,8).toUpperCase()}</strong>{t.round>1&&<small>Additional items · Order #{t.orderId.slice(0,8).toUpperCase()}</small>}
                                 <span><Clock3 size={14}/>{mins} min</span>
-                                <button type="button" aria-label="Print kitchen ticket" onClick={()=>printTicket(t)}><Printer size={17}/></button>
+                                <button type="button" aria-label="Print kitchen ticket" onClick={()=>printTickets(outletId,outletName,getToken,[t],false,setNotice)}><Printer size={17}/></button>
                             </div>
                             <h4>{t.mode==="Dine-in"?"Table "+t.table:t.mode}</h4>
                             <p>{outletName} · {clock.format(new Date(t.createdAt))}</p>

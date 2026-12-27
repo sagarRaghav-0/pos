@@ -1,4 +1,5 @@
 "use client";
+import {printBill} from "./printClient";
 import { useAuth } from "@clerk/nextjs";
 import { useRef, useState } from "react";
 import s from "./Payments.module.css";
@@ -6,7 +7,7 @@ import s from "./Payments.module.css";
 export type Order = {
     cancellation?:{refundDue?:number;refunds?:{at:string;amount:number;method?:string}[]};
     editNo?:number; _id:string; createdAt:string; status:string; paymentStatus:"UNPAID"|"PAID";
-    payment?:{parts?:{method:string;amount:number}[];method:string;received:number;change:number;at:string;amount:number};
+    payment?:{tableGroup?:string;parts?:{method:string;amount:number}[];method:string;received:number;change:number;at:string;amount:number};
     snapshot:{
         mode:string; table:string; subtotal:number; discount:number; tax:number;
         rules:{taxMode:string;taxBps:number}; deliveryPaise:number; payable:number;
@@ -23,6 +24,7 @@ export function bill(o:Order,outlet:string){
     const refunds=o.cancellation?.refunds??[];
     return [
         outlet, (p?"Payment receipt ":"Order ")+refNo(o),when(o.createdAt),label(o),
+        ...(p?.tableGroup?["Table payment #"+p.tableGroup.slice(0,8).toUpperCase()]:[]),
         "-------------------------------",
         ...b.lines.flatMap(l=>[
             l.quantity+" × "+l.name+" · "+l.variant.name,
@@ -60,6 +62,7 @@ export default function Payments({outletId,outletName}:{outletId:string;outletNa
     const [order,select]=useState<Order|null>(null);
     const [paid,setPaid]=useState(false);
     const [page,setPage]=useState(0);
+    const [original,setOriginal]=useState("");
     const [more,setMore]=useState(false);
     const [busy,setBusy]=useState(false);
     const [error,setError]=useState("");
@@ -98,19 +101,10 @@ export default function Payments({outletId,outletName}:{outletId:string;outletNa
         try{
             const {row}=await request("/"+order._id,{editNo:order.editNo??0,expected:due,method,...(method==="Split"?{parts:split.parts}:{received})});
             if(row?._id!==order._id||row.paymentStatus!=="PAID"||!row.payment)throw Error();
-            select(row);setPaid(true);setPage(0);
+            select(row);setPaid(true);setPage(0);setOriginal(row._id);
+            void printBill(outletId,outletName,getToken,row._id,"auto",setError).then(opened=>{if(opened)setOriginal("")});
         }catch{select(null);setRows([]);setMore(false);setError("Payment unconfirmed. Check Receipts before collecting or retrying.");}
         finally{setBusy(false);confirm(false);}
-    }
-    function print(o:Order){
-        const w=window.open("","_blank","width=440,height=680");
-        if(!w){setError("Allow pop-ups to print.");return;}
-        w.opener=null;
-        w.document.title="Receipt "+refNo(o);
-        const pre=w.document.createElement("pre");
-        pre.style.cssText="width:70mm;max-width:100%;white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.5 monospace";
-        pre.textContent=bill(o,outletName);
-        w.document.body.append(pre);w.focus();w.print();
     }
     return <>
         <button className={s.launch} type="button" onClick={()=>{dialog.current?.showModal();void list(false);}}>Payments &amp; receipts</button>
@@ -124,7 +118,8 @@ export default function Payments({outletId,outletName}:{outletId:string;outletNa
             {error&&<p role="alert">{error}</p>}
             {busy?<p role="status">Please wait…</p>:order?<>
                 <pre>{bill(order,outletName)}</pre>
-                {order.paymentStatus==="PAID"?<button className={s.primary} onClick={()=>print(order)}>Print receipt</button>:<>
+                {order.paymentStatus==="UNPAID"&&<button onClick={()=>printBill(outletId,outletName,getToken,order._id,"bill",setError)}>Preview unpaid bill</button>}
+                {order.paymentStatus==="PAID"?<button className={s.primary} onClick={()=>printBill(outletId,outletName,getToken,order._id,original===order._id?"bill":"copy",setError).then(opened=>{if(opened)setOriginal("")})}>{original===order._id?"Preview receipt":"Reprint receipt"}</button>:<>
                     <nav>{[...channels,"Split"].map(m=><button key={m} aria-pressed={method===m}
                         disabled={confirming||(!due&&m!=="Cash")} onClick={()=>setMethod(m)}>{m}</button>)}</nav>
                     {method==="Split"?<section>
@@ -150,7 +145,7 @@ export default function Payments({outletId,outletName}:{outletId:string;outletNa
             </>:<>
                 {!rows.length&&!error&&<p>{paid?"No receipts here.":"No unpaid orders here."}</p>}
                 {rows.map(o=><button key={o._id} className={s.item} onClick={()=>{
-                    select(o);setValues(blank);setMethod("Cash");setCash((o.snapshot.payable/100).toFixed(2));confirm(false);setError("");
+                    setOriginal("");select(o);setValues(blank);setMethod("Cash");setCash((o.snapshot.payable/100).toFixed(2));confirm(false);setError("");
                 }}><strong>{refNo(o)} · {label(o)} · {rs(o.snapshot.payable)}</strong>
                     <small>{when(o.createdAt)} · {o.status} · {o.payment?.method??o.paymentStatus}</small></button>)}
                 {page>0&&<button onClick={()=>list(paid,page-1)}>Previous</button>}

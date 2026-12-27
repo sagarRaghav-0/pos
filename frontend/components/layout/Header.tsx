@@ -1,4 +1,5 @@
 "use client";
+import Attendance from "../dashboard/Attendance";
 
 import { Menu, Plus } from "lucide-react";
 import Link from "next/link";
@@ -13,6 +14,7 @@ import {
 type HeaderProps = {
     title: string;
     outletId: string;
+    outletName: string;
     role: string;
     area: Area;
     onMenuClick: () => void;
@@ -21,6 +23,7 @@ type HeaderProps = {
 export default function Header({
     title,
     outletId,
+    outletName,
     role,
     area,
     onMenuClick,
@@ -168,6 +171,7 @@ export default function Header({
 
             <div className="flex shrink-0 items-center gap-3">
 
+                {(role==="KITCHEN"||role==="CASHIER") && <Attendance key={outletId} outletId={outletId} outletName={outletName} compact/>}
                 {showNewOrder && (
 
                     <Link

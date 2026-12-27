@@ -1,4 +1,6 @@
-import mongoose,{Schema} from "mongoose";
+import {Drawer} from "./register.routes";
+import {balance,record,drawerSettlement,businessDay,type Ledger} from "../services/supplierLedger";
+import mongoose,{Schema,type ClientSession} from "mongoose";
 import {Router} from "express";
 import {requireBusinessAccess,type BusinessAccess} from "../middlewares/business.middleware";
 import {Ingredient} from "./ingredients.routes";
@@ -13,7 +15,7 @@ supplierSchema.index({businessId:1,key:1},{unique:true});
 const Supplier=mongoose.model("CafeSupplier",supplierSchema,"cafe_suppliers");
 const purchaseSchema=new Schema({
     _id:String,businessId:String,outletId:String,supplierId:String,supplier:String,invoice:String,
-    recordedBy:String,total:Number,lines:[new Schema({
+    settlement:Schema.Types.Mixed,settlementVersion:Number,recordedBy:String,total:Number,lines:[new Schema({
         ingredientId:String,name:String,unit:String,before:Number,previousValue:Number,added:Number,cost:Number,after:Number,valuePaise:Number
     },{_id:false})]
 },{timestamps:true,versionKey:false});
@@ -50,11 +52,11 @@ purchaseRoutes.get("/",async(req,res)=>{
             Supplier.find({businessId}).select("name phone active version").sort({name:1}).lean(),
             Ingredient.find({businessId,active:true}).select("name unit").sort({nameKey:1}).lean(),
             Stock.find({businessId,outletId}).select("ingredientId unit balance valuePaise version").lean(),
-            Purchase.find({businessId,outletId}).select("supplier invoice createdAt total lines").sort({createdAt:-1,_id:-1}).skip(page*20).limit(21).lean()
+            Purchase.find({businessId,outletId}).select("supplier invoice createdAt total lines settlement").sort({createdAt:-1,_id:-1}).skip(page*20).limit(21).lean()
         ]);
         const names=new Map(items.map(i=>[String(i._id),i.name] as const));
         const rows=stocks.filter(r=>names.has(r.ingredientId)).map(r=>({...r,name:names.get(r.ingredientId)}));
-        res.json({outletId,owner:role==="OWNER",suppliers,rows,history:history.slice(0,20),more:history.length>20,page});
+        res.json({outletId,owner:role==="OWNER",suppliers,rows,history:history.slice(0,20).map(({settlement,...p})=>({...p,...balance(p.total!,settlement)})),more:history.length>20,page});
     }catch(e){const f=failure(e,"Refresh suppliers.");res.status(f.status).json(f);}
 });
 purchaseRoutes.post("/suppliers",async(req,res)=>{
@@ -96,9 +98,53 @@ purchaseRoutes.post("/",async(req,res)=>{
                 check(updated.modifiedCount===1,"Stock changed. Reload and review.");
                 details.push({ingredientId,name:item.name,unit:item.unit,...entry});
             }
-            await Purchase.create([{_id,businessId,outletId,supplierId,supplier:supplier.name,invoice,
-                recordedBy:userId,total:details.reduce((sum,d)=>sum+d.cost,0),lines:details}],{session,ordered:true});
+            const total=details.reduce((sum,d)=>sum+d.cost,0);
+            const settlement=req.body.settlement===undefined?undefined:record(total,undefined,req.body.settlement,userId);
+            if(settlement)await postDrawer(session,businessId,outletId,settlement,invoice);
+            await Purchase.create([{_id,settlement,settlementVersion:settlement?.entries.length??0,businessId,outletId,supplierId,supplier:supplier.name,invoice,
+                recordedBy:userId,total,lines:details}],{session,ordered:true});
         });
         res.status(201).json({outletId,invoice});
     }catch(e){const f=failure(e,"Invoice already recorded. Check history.");res.status(f.status).json(f);}
+});
+
+async function postDrawer(session:ClientSession,businessId:string,outletId:string,ledger:Ledger,invoice:string){
+    const event=ledger.entries.at(-1);
+    if(event?.method!=="Cash drawer")return;
+    const _id=businessId+"/"+outletId;
+    const drawer=await Drawer.findById(_id).session(session).lean();
+    check(drawer?.active,"Open a shift before recording drawer cash.");
+    const active=drawerSettlement(drawer.active,event,invoice);
+    const r=await Drawer.updateOne({_id,rev:drawer.rev},{$set:{active},$inc:{rev:1}},{session});
+    check(r.modifiedCount===1,"Register changed. Refresh and review cash.");
+}
+purchaseRoutes.get("/statement",async(_req,res)=>{
+    const {businessId,outletId}:BusinessAccess=res.locals.businessAccess;
+    try{
+        const invoices=await Purchase.find({businessId,outletId}).select("supplierId supplier invoice createdAt total settlement")
+            .sort({createdAt:-1,_id:-1}).lean();
+        const today=businessDay();
+        res.json({outletId,today,invoices:invoices.map(p=>({...p,...balance(p.total!,p.settlement,today)}))});
+    }catch(e){res.status(500).json({message:e instanceof InputError?e.message:"Unable to read supplier balances."});}
+});
+purchaseRoutes.post("/statement",async(req,res)=>{
+    const {businessId,outletId,userId}:BusinessAccess=res.locals.businessAccess;
+    try{
+        const id=req.body?.id;
+        check(typeof id==="string"&&id.startsWith(businessId+":"+outletId+":")&&id.length<=150,"Choose an invoice from this outlet.");
+        await mongoose.connection.transaction(async session=>{
+            const filter={_id:id,businessId,outletId};
+            const p=await Purchase.findOne(filter).session(session).lean();
+            check(p,"Invoice unavailable.");
+            const ledger=record(p.total!,p.settlement,req.body,userId);
+            await postDrawer(session,businessId,outletId,ledger,p.invoice!);
+            const write=await Purchase.updateOne({...filter,settlementVersion:p.settlementVersion??{$exists:false}},
+                {$set:{settlement:ledger,settlementVersion:ledger.entries.length}},{session,timestamps:false});
+            check(write.modifiedCount===1,"Invoice changed. Reload the statement.");
+        });
+        res.json({outletId});
+    }catch(e){
+        const known=e instanceof InputError;
+        res.status(known?400:503).json({message:known?e.message:"Payment unconfirmed. Refresh the statement and check history before retrying."});
+    }
 });

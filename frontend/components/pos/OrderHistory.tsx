@@ -1,4 +1,5 @@
 "use client";
+import {printBill} from "./printClient";
 import { useRef, useState } from "react";
 import { useAuth } from "@clerk/nextjs";
 import RefundForm from "./RefundForm";
@@ -7,7 +8,7 @@ import { money, type Menu } from "./menu";
 import { bill, type Order } from "./Payments";
 import s from "./OrderHistory.module.css";
 
-type Row=Omit<Order,"cancellation"> & {__v?:number;rounds?:{id:string;at:string;status:string;start:number;end:number;from:number;to:number}[];edits?:{at:string;reason:string;from:number;to:number}[];kitchenHistory?:{ticketId?:string;status:string;at:string}[];cancellation?:{at:string;reason:string;previousStatus?:string;refundDue?:number;refundStatus?:string;refunds?:{at:string;amount:number;reason:string;id:string;by:string;method:string}[]}};
+type Row=Omit<Order,"cancellation"> & {tableMoves?:{at:string;kind:string;from:string;to:string}[];__v?:number;rounds?:{id:string;at:string;status:string;start:number;end:number;from:number;to:number}[];edits?:{at:string;reason:string;from:number;to:number}[];kitchenHistory?:{ticketId?:string;status:string;at:string}[];cancellation?:{at:string;reason:string;previousStatus?:string;refundDue?:number;refundStatus?:string;refunds?:{at:string;amount:number;reason:string;id:string;by:string;method:string}[]}};
 const amount=(n:number)=>"₹"+(n/100).toFixed(2);
 const number=(r:Row)=>"#"+r._id.slice(0,8).toUpperCase();
 const date=(v:string)=>new Date(v).toLocaleString("en-IN",{timeZone:"Asia/Kolkata",dateStyle:"medium",timeStyle:"short"});
@@ -97,17 +98,6 @@ export default function OrderHistory({menu,outletId,outletName}:{menu:Menu;outle
             allow(false);setBusy(false);
         }
     }
-    function print(r:Row){
-        const w=window.open("","_blank","width=460,height=680");
-        if(!w){setError("Allow pop-ups to print.");return;}
-        w.opener=null;w.document.title="Receipt "+number(r);
-        const style=w.document.createElement("style");
-        style.textContent="@page{margin:0}body{margin:4mm}pre{width:70mm;max-width:100%;white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.5 monospace}";
-        w.document.head.append(style);
-        const pre=w.document.createElement("pre");
-        pre.textContent=bill(r,outletName);
-        w.document.body.append(pre);w.focus();w.print();
-    }
     return <>
         <button type="button" className={s.launch} onClick={()=>{edit(false);modal.current?.showModal();void load(initial);}}>Order history</button>
         <dialog ref={modal} aria-label="Order history" className={s.box} onCancel={e=>{if(busy)e.preventDefault();}}>
@@ -122,6 +112,7 @@ export default function OrderHistory({menu,outletId,outletName}:{menu:Menu;outle
                     <pre>{bill(row,outletName).replace(/UNPAID$/,row.status==="CANCELLED"?"CANCELLED · No payment due":"UNPAID")}</pre>
                     <div><strong>{number(row)} · {stage(row.status)}</strong>
                         <p>Placed · {date(row.createdAt)}</p>
+                        {row.tableMoves?.map((m,i)=><p key={"move"+i}>{m.kind==="merge"?"Merged":"Moved"} · {date(m.at)} · Table {m.from} → {m.to}</p>)}
                         {row.edits?.map((e,i)=><p key={i}>Edited · {date(e.at)} · {money(e.from)} → {money(e.to)}<br/>{e.reason}</p>)}
                         {!review&&row.status==="PLACED"&&row.paymentStatus==="UNPAID"&&
                             <button className={s.primary} onClick={()=>{setError("");edit(true);}}>Edit order</button>}
@@ -136,7 +127,7 @@ export default function OrderHistory({menu,outletId,outletName}:{menu:Menu;outle
                         {row.kitchenHistory?.map(h=><p key={h.at+h.status+h.ticketId}>{h.ticketId&&"#"+h.ticketId.slice(0,8).toUpperCase()+" · "}{stage(h.status)} · {date(h.at)}</p>)}
                         {row.cancellation&&<p>Cancelled · {date(row.cancellation.at)}<br/>{row.cancellation.reason}
                             {row.cancellation.previousStatus&&<><br/>Previous stage · {stage(row.cancellation.previousStatus)}</>}</p>}
-                        {row.paymentStatus==="PAID"&&row.payment&&<button className={s.primary} onClick={()=>print(row)}>Reprint receipt</button>}
+                        <button className={s.primary} onClick={()=>printBill(outletId,outletName,getToken,row._id,row.payment?"copy":"bill",setError)}>{row.payment?"Reprint receipt":"Preview bill"}</button>
                         {row.status==="CANCELLED"&&row.payment&&row.cancellation&&<>
                             {row.cancellation.refunds?.map(e=><div key={e.id} className="my-2 rounded-xl bg-white p-3">
                                 <strong>{amount(e.amount)} returned · {e.method}</strong>

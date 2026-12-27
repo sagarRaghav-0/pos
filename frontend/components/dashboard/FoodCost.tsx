@@ -4,7 +4,7 @@ import {useRef,useState} from "react";
 import s from "./SalesReports.module.css";
 type Cost={known:number;unknown:number};
 type Group={orders:number;units:number;net:number;known:number;missing:number;gross:number|null;percent:number|null};
-type Data={paid:Group;kitchen:Cost;waste:Cost;discarded:number;tickets:number;afterWaste:number|null;
+type Data={prepared:Cost & {tickets:number;missing:number;adjusted:number|null};paid:Group;kitchen:Cost;waste:Cost;discarded:number;tickets:number;afterWaste:number|null;
     ingredients:(Cost&{name:string;unit:string;amount:number})[];products:(Group&{name:string})[]};
 const money=(v:number|null)=>v===null?"—":(v/100).toLocaleString("en-IN",{style:"currency",currency:"INR"});
 const pct=(n:number|null)=>n===null?"—":n.toFixed(2)+"%";
@@ -65,6 +65,17 @@ export default function FoodCost({outletId,outletName}:{outletId:string;outletNa
                         <small>By preparation date, including unpaid tickets. Unpriced deductions · {data.kitchen.unknown}</small></section>
                     <section><h3>Waste</h3><p>{data.discarded} entries <b>{money(data.waste.known)} known</b></p>
                         <small>By adjustment date, excluding physical counts. Unpriced entries · {data.waste.unknown}</small></section>
+                </div>
+                <div className={s.split}>
+                    <section><h3>Prepared cancellations</h3>
+                        <p>{data.prepared.tickets} tickets <b>{money(data.prepared.known)} known</b></p>
+                        <small>By preparation date. Recorded deductions are already included in kitchen consumption. No stock is restored.</small>
+                    </section>
+                    <section><h3>After waste and prepared cancellations</h3>
+                        <p><strong>{money(data.prepared.adjusted)}</strong></p>
+                        {data.prepared.unknown||data.prepared.missing?<small>Incomplete costs · {data.prepared.missing} missing tickets · {data.prepared.unknown} unpriced deductions</small>:
+                        <small>Food gross profit less waste and ingredients used for cancelled orders. Excludes overhead.</small>}
+                    </section>
                 </div>
                 <h3>Ingredient usage</h3>
                 {data.ingredients.length?<div className={s.scroll}><table><thead><tr><th>Ingredient</th><th>Used</th><th>Known cost</th></tr></thead>

@@ -53,6 +53,7 @@ export default function AppShell({
                 {/* Header */}
 
                 <Header
+                    outletName={outlet}
                     title={title}
                     outletId={outletId}
                     role={role}

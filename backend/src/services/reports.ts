@@ -13,7 +13,7 @@ export function range(from:unknown,to:unknown){
 }
 export type RecordRow={
     status:string;paymentStatus:string;createdAt:Date;
-    cancellation?:{refunds?:{at:Date;amount:number}[];refundDue?:number};payment?:{parts?:unknown;method:string;amount:number;at:Date};
+    cancellation?:{refunds?:{at:Date;amount:number;method?:string}[];refundDue?:number};payment?:{parts?:unknown;method:string;amount:number;at:Date};
     snapshot:{payable:number;subtotal:number;tax:number;discount:number;deliveryPaise:number;rules:{taxMode:string};
         lines:{quantity:number;productId:string;name:string;linePaise:number}[]};
 };
@@ -22,7 +22,7 @@ function sum(a:number,b:number){
     return a+b;
 }
 function empty(){
-    return {orders:0,unpaid:0,cancelled:0,cancelledValue:0,refunded:0,refundDue:0,paid:0,subtotal:0,discount:0,addedTax:0,includedTax:0,delivery:0,collected:0,
+    return {received:0,inflow:{Cash:0,UPI:0,Card:0},outflow:{Cash:0,UPI:0,Card:0},orders:0,unpaid:0,cancelled:0,cancelledValue:0,refunded:0,refundDue:0,paid:0,subtotal:0,discount:0,addedTax:0,includedTax:0,delivery:0,collected:0,
         methods:{Cash:0,UPI:0,Card:0},counts:{Cash:0,UPI:0,Card:0}};
 }
 export function report({start,end}:ReturnType<typeof range>){
@@ -39,6 +39,29 @@ export function report({start,end}:ReturnType<typeof range>){
             if(r.status==="CANCELLED"){
                 d.cancelled++;d.cancelledValue=sum(d.cancelledValue,b.payable);
             }else if(r.paymentStatus==="UNPAID")d.unpaid++;
+        }
+        if(r.paymentStatus==="PAID"){
+            const p=r.payment;
+            if(!p||!Number.isFinite(+p.at)||p.amount!==b.payable)throw Error("Invalid payment");
+            const parts=allocations(p),paidDay=byDate(p.at);
+            if(paidDay)for(const d of [paidDay,total]){
+                d.received=sum(d.received,p.amount);
+                for(const part of parts)d.inflow[part.method]=sum(d.inflow[part.method],part.amount);
+            }
+            if(r.status==="CANCELLED"){
+                const limits=new Map<string,number>();
+                for(const x of parts)limits.set(x.method,x.amount);
+                let left=p.amount;
+                for(const entry of r.cancellation?.refunds??[]){
+                    const m=entry.method??p.method;
+                    if((m!=="Cash"&&m!=="UPI"&&m!=="Card")||!Number.isSafeInteger(entry.amount)||entry.amount<=0||
+                        entry.amount>(limits.get(m)??0)||!Number.isFinite(+entry.at))throw Error("Invalid refund");
+                    limits.set(m,limits.get(m)!-entry.amount);left-=entry.amount;
+                    const day=byDate(entry.at);
+                    if(day)for(const d of [day,total])d.outflow[m]=sum(d.outflow[m],entry.amount);
+                }
+                if(left!==r.cancellation?.refundDue)throw Error("Unreconciled balance");
+            }
         }
         if(r.status==="CANCELLED"&&r.paymentStatus==="PAID")for(const entry of r.cancellation?.refunds??[]){
             const recorded=byDate(entry.at);

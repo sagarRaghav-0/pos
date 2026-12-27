@@ -4,7 +4,7 @@ import {useRef,useState} from "react";
 import s from "./SalesReports.module.css";
 const methods=["Cash","UPI","Card"] as const;
 type Method=typeof methods[number];
-type Totals={orders:number;cancelled:number;cancelledValue:number;refunded:number;refundDue:number;unpaid:number;paid:number;
+type Totals={received:number;inflow:Record<Method,number>;outflow:Record<Method,number>;orders:number;cancelled:number;cancelledValue:number;refunded:number;refundDue:number;unpaid:number;paid:number;
     subtotal:number;discount:number;addedTax:number;includedTax:number;delivery:number;collected:number;
     methods:Record<Method,number>;counts:Record<Method,number>};
 type Data={outletId:string;from:string;to:string;total:Totals;days:(Totals&{date:string})[];
@@ -25,10 +25,11 @@ function download(d:Data,products:boolean){
         ["Outlet ID","From IST","Through IST","Product ID","Product","Units","Gross items INR"],
         ...d.products.map(x=>[d.outletId,d.from,d.to,x.id,x.name,x.units,decimal(x.gross)])
     ]:[
-        ["Outlet ID","Date IST","Placed","Cancelled","Cancelled value INR","Still unpaid","Paid","Item subtotal INR","Discount INR","Added tax INR","Included tax INR","Delivery INR","Collected INR","Refund due by payment date INR","Refunds recorded INR",...methods.flatMap(m=>[m+" count",m+" INR"])],
+        ["Outlet ID","Date IST","Placed","Cancelled","Cancelled value INR","Still unpaid","Paid","Item subtotal INR","Discount INR","Added tax INR","Included tax INR","Delivery INR","Collected INR","Refund due by payment date INR","Refunds recorded INR",...methods.flatMap(m=>[m+" count",m+" INR"]),"Payments received INR","Net payments INR",...methods.flatMap(m=>[m+" received INR",m+" refunded INR",m+" net INR"])],
         ...d.days.map(x=>[d.outletId,x.date,x.orders,x.cancelled,decimal(x.cancelledValue),x.unpaid,x.paid,
             ...[x.subtotal,x.discount,x.addedTax,x.includedTax,x.delivery,x.collected,x.refundDue,x.refunded].map(decimal),
-            ...methods.flatMap(m=>[x.counts[m],decimal(x.methods[m])])])
+            ...methods.flatMap(m=>[x.counts[m],decimal(x.methods[m])]),decimal(x.received),decimal(x.received-x.refunded),
+            ...methods.flatMap(m=>[x.inflow[m],x.outflow[m],x.inflow[m]-x.outflow[m]].map(decimal))])
     ];
     const url=URL.createObjectURL(new Blob([csv(rows)],{type:"text/csv;charset=utf-8"}));
     const a=document.createElement("a");
@@ -79,7 +80,7 @@ export default function SalesReports({outletId,outletName}:{outletId:string;outl
             {error&&<p role="alert">{error}</p>}
             {data&&t&&<>
                 <div className={s.cards}>
-                    <div>Collected<strong>{money(t.collected)}</strong>{t.paid} paid orders</div>
+                    <div>Sales excluding cancellations<strong>{money(t.collected)}</strong>{t.paid} paid orders</div>
                     <div>Orders placed<strong>{t.orders}</strong>{t.unpaid} still unpaid</div>
                     <div>Cancelled<strong>{t.cancelled}</strong>{money(t.cancelledValue)} excluded</div>
                     <div>Average paid bill<strong>{t.paid?money(Math.round(t.collected/t.paid)):"—"}</strong>Per payment</div>
@@ -94,11 +95,20 @@ export default function SalesReports({outletId,outletName}:{outletId:string;outl
                         <p>Delivery <b>{money(t.delivery)}</b></p>
                         <small>Tax already included in prices · {money(t.includedTax)}</small>
                     </section>
-                    <section><h3>Payment methods</h3><small>A split bill counts once for each method used and once in paid orders.</small>
+                    <section><h3>Sales by payment method</h3><small>A split bill counts once for each method used and once in paid orders.</small>
                         {methods.map(m=><p key={m}>{m} · {t.counts[m]}<b>{money(t.methods[m])}</b></p>)}
                         <p>Total <b>{money(t.collected)}</b></p>
                     </section>
                 </div>
+                <h3>Payment activity</h3>
+                <small>Includes payments on cancelled orders. Refunds count on their recording date. Amounts still due have no effect until recorded. Cash excludes change.</small>
+                <div className={s.scroll}><table>
+                    <thead><tr><th>Method</th><th>Received</th><th>Refunded</th><th>Net payments</th></tr></thead>
+                    <tbody>{methods.map(m=><tr key={m}><td>{m}</td><td>{money(t.inflow[m])}</td>
+                        <td>{money(t.outflow[m])}</td><td>{money(t.inflow[m]-t.outflow[m])}</td></tr>)}
+                        <tr><td><b>Total</b></td><td>{money(t.received)}</td><td>{money(t.refunded)}</td><td><b>{money(t.received-t.refunded)}</b></td></tr>
+                    </tbody>
+                </table></div>
                 <div className={s.head}><h3>Product sales</h3><button type="button" disabled={!data.products.length} onClick={()=>download(data,true)}>Products CSV</button></div>
                 <small>Paid items including add-ons, before discounts, added tax and delivery.</small>
                 {!data.products.length?<p>No paid products in this range.</p>:<div className={s.scroll}><table><thead><tr><th>Product</th><th>Units</th><th>Gross</th></tr></thead>

@@ -1,3 +1,4 @@
+import {loadPrepared} from "./loadPrepared";
 import mongoose from "mongoose";
 import {inventory,type Source} from "../services/inventoryReports";
 import { Router } from "express";
@@ -36,6 +37,6 @@ inventoryReportsRoutes.get("/",requireBusinessAccess("OWNER","MANAGER"),async(re
             res.status(413).json({message:"Report exceeds 5,000 records per source. Try a shorter period."});return;
         }
         const source={items:items.map(i=>({id:String(i._id),name:i.name,unit:i.unit,active:i.active})),stocks,purchases,kitchen,changes,transfers} as unknown as Source;
-        res.json({outletId,from,to,asOf:new Date(),tables:inventory(source,span)});
+        res.json({outletId,from,to,asOf:new Date(),tables:inventory(source,span,await loadPrepared(scope,span))});
     }catch{res.status(503).json({message:"Unable to verify inventory. Try a shorter period or check saved records."});}
 });

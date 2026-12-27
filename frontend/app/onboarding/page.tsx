@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 
 import { useAuth, UserButton } from "@clerk/nextjs";
 import { useRouter } from "next/navigation";
@@ -188,6 +189,7 @@ function Setup() {
                         className="grid gap-5 sm:grid-cols-2"
                     >
 
+                        <Link className="col-span-full rounded-xl border p-4 text-center font-bold" href="/staff-code">Joining an existing café? Get your staff code →</Link>
                         <h1 className="col-span-full text-3xl font-semibold">
                             Set up your first café
                         </h1>

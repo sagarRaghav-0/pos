@@ -1,0 +1,23 @@
+.launch{border-radius:12px;background:#bf2222;color:white;font-weight:800;padding:9px 14px}
+dialog.box{margin:auto;width:min(790px,95vw);max-height:90dvh;overflow:auto;background:#fff8ee;color:#242424;padding:clamp(14px,3vw,26px);border:0;border-radius:20px;text-align:left;font:16px var(--font-nunito),sans-serif;box-shadow:0 22px 80px #0003;overflow-wrap:anywhere}
+.box::backdrop{background:#25180899}
+.box h2,.box h3{font-weight:900;line-height:1.25}
+.box h2{font-size:1.6rem}
+.box h3{font-size:1.18rem;margin:12px 0}
+.box fieldset,.box label,.box input,.box select{min-width:0;max-width:100%}
+.line,.box form{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:12px 0}
+.line{justify-content:space-between}
+.line>*{min-width:0}
+.card{background:white;border:1px solid #e7ded3;padding:14px;border-radius:14px;margin:12px 0}
+.summary{border-radius:14px;background:#282420;color:white;font-weight:700;padding:16px;line-height:1.6}
+.box label,.box small,.box p{display:block;color:#64594f;font-size:.9rem;line-height:1.5}
+.box form label{flex:1 1 42%;min-width:min(100%,190px)}
+.box label{font-weight:700}
+.box form{align-items:flex-end}
+.box summary{font-weight:800;cursor:pointer}
+.box input,.box select,dialog.box button{border-radius:10px;border:1px solid #d9cfc4;background:white;color:#242424;padding:10px 12px;font:inherit}
+.box input,.box select{display:block;width:100%;margin-top:4px}
+dialog.box button{font-weight:800;cursor:pointer}
+dialog.box button.red{background:#bf2222;color:white;border-color:#bf2222}
+.box button:disabled{opacity:.5;cursor:default}
+.box [role=alert]{color:#ae1515;font-weight:800}

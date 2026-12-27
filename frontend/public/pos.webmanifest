@@ -1,0 +1,1 @@
+{"name":"Pizza Café • Offline orders","short_name":"Café Orders","start_url":"/offline/terminal.html","scope":"/offline/","display":"standalone","theme_color":"#b82020","background_color":"#fff8ee","icons":[{"src":"/offline/192.png","sizes":"192x192","type":"image/png"},{"src":"/offline/512.png","sizes":"512x512","type":"image/png"}]}

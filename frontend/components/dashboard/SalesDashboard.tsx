@@ -1,4 +1,11 @@
 "use client";
+import Feedback from "./Feedback";
+import LoyaltySettings from "./LoyaltySettings";
+import Backups from "./Backups";
+import Expenses from "./Expenses";
+import Attendance from "./Attendance";
+import Employees from "./Employees";
+import CancellationLog from "./CancellationLog";
 import StockAudits from "./StockAudits";
 import StockTransfers from "./StockTransfers";
 import InventoryReports from "./InventoryReports";
@@ -25,12 +32,12 @@ const price=new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR"});
 const money=(n:number)=>price.format(n/100);
 const clock=(v:string)=>new Date(v).toLocaleTimeString("en-IN",{timeZone:"Asia/Kolkata",hour:"numeric",minute:"2-digit",second:"2-digit"});
 const date=(v:string)=>new Date(v+"T12:00:00Z").toLocaleDateString("en-IN",{timeZone:"Asia/Kolkata",month:"short",day:"numeric"});
-type Props={outletId:string;outletName:string};
+type Props={outletId:string;outletName:string;owner:boolean};
 export default function SalesDashboard(props:Props){
     const {userId}=useAuth();
     return <View key={JSON.stringify([userId,props.outletId])} {...props}/>;
 }
-function View({outletId,outletName}:Props){
+function View({outletId,outletName,owner}:Props){
     const {getToken}=useAuth();
     const token=useRef(getToken);
     useEffect(()=>{token.current=getToken;},[getToken]);
@@ -71,7 +78,7 @@ function View({outletId,outletName}:Props){
     const peak=Math.max(1,...(data?.days.map(x=>x.collected)??[]));
     return <div className={s.root}>
         <header><div><h2>{outletName}</h2><small>{data?"Updated "+clock(data.asOf)+" IST · Every 30 seconds":"Sales overview"}</small></div>
-            <div className="flex flex-wrap gap-2"><Ingredients outletId={outletId} /><OutletStock outletId={outletId} outletName={outletName} /><Purchases outletId={outletId} outletName={outletName} /><Recipes outletId={outletId} outletName={outletName} /><AddonMappings outletId={outletId} outletName={outletName} /><SalesReports outletId={outletId} outletName={outletName} /><FoodCost outletId={outletId} outletName={outletName} /><InventoryReports outletId={outletId} outletName={outletName} /><StockTransfers key={outletId} outletId={outletId} outletName={outletName} /><StockAudits key={"audit-"+outletId} outletId={outletId} outletName={outletName} /><button type="button" onClick={()=>reload(n=>n+1)}>Refresh</button></div></header>
+            <div className="flex flex-wrap gap-2"><Feedback key={"feedback-"+outletId} outletId={outletId} outletName={outletName} owner={owner} />{owner&&<LoyaltySettings key={"loyalty-"+outletId} outletId={outletId} outletName={outletName} />}{owner&&<Backups outletId={outletId} outletName={outletName} />}{owner&&<Expenses outletId={outletId} outletName={outletName} />}<Attendance outletId={outletId} outletName={outletName} /><Employees outletId={outletId} outletName={outletName} /><Ingredients outletId={outletId} /><OutletStock outletId={outletId} outletName={outletName} /><Purchases outletId={outletId} outletName={outletName} /><Recipes outletId={outletId} outletName={outletName} /><AddonMappings outletId={outletId} outletName={outletName} /><SalesReports outletId={outletId} outletName={outletName} /><CancellationLog key={"refunds-"+outletId} outletId={outletId} outletName={outletName} /><FoodCost outletId={outletId} outletName={outletName} /><InventoryReports outletId={outletId} outletName={outletName} /><StockTransfers key={outletId} outletId={outletId} outletName={outletName} /><StockAudits key={"audit-"+outletId} outletId={outletId} outletName={outletName} /><button type="button" onClick={()=>reload(n=>n+1)}>Refresh</button></div></header>
         <StockAlerts outletId={outletId} outletName={outletName} version={version} />
         {error&&<p role="alert">{error}</p>}
         {!data&&!error&&<p role="status">Loading sales…</p>}

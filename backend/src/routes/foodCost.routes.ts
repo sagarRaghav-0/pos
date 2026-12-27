@@ -1,5 +1,7 @@
+import {loadPrepared} from "./loadPrepared";
 import mongoose from "mongoose";
-import {totals,type Sale,type Movement,type Waste} from "../services/foodCost";
+import {preparedCost} from "../services/preparedCancellations";
+import {costDetails,totals,type Sale,type Movement,type Waste} from "../services/foodCost";
 import { Router } from "express";
 import { requireBusinessAccess,type BusinessAccess } from "../middlewares/business.middleware";
 import { Order } from "./saveOrder";
@@ -35,6 +37,10 @@ foodCostRoutes.get("/",requireBusinessAccess("OWNER","MANAGER"),async(req,res)=>
         const ids=sales.flatMap(o=>(o.rounds?.length?o.rounds:[{id:o._id}]).map(t=>businessId+":"+outletId+":"+t.id));
         const matched=ids.length?await db.collection<{_id:string;businessId:string;outletId:string;orderId:string;lines:Movement["lines"]}>("kitchen_movements")
             .find({...scope,_id:{$in:ids}},options).toArray():[];
-        res.json({outletId,from,to,...totals(sales,matched,used,adjustments)});
+        const result=totals(sales,matched,used,adjustments);
+        const cancelled=await loadPrepared(scope,span);
+        if(matched.some(m=>cancelled.has(m.orderId)))throw Error("Order changed during report");
+        const prepared=preparedCost(cancelled,used,result.afterWaste,result.paid.orders,result.waste.known,result.waste.unknown);
+        res.json({outletId,from,to,...result,prepared,details:costDetails(sales,matched,cancelled,used)});
     }catch{res.status(503).json({message:"Could not verify food costs. Try a shorter period or check the saved records."});}
 });

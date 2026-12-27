@@ -1,0 +1,23 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#b82020">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Offline orders · Pizza Café</title><link rel="manifest" href="/pos.webmanifest"><link rel="stylesheet" href="./terminal.css">
+<script defer src="./core.js"></script><script defer src="./terminal.js"></script></head><body>
+<header><strong>Pizza Café / Offline orders</strong><span id="network"></span><button id="install" hidden>Install app</button><a id="pos" target="_blank" rel="noopener" href="/pos">Open POS ↗</a></header>
+<main>
+<div id="notice" role="status">Preparing local storage…</div>
+<section id="gate" hidden><h1>Device access</h1><label>Outlet profile<select id="profiles"></select></label>
+<p id="hint"></p><label>Device passphrase<input id="pass" type="password" autocomplete="off" minlength="12"></label>
+<label id="repeat">Repeat passphrase<input id="again" type="password" autocomplete="off"></label>
+<button class="primary" id="unlock">Unlock</button></section>
+<div id="desk" hidden><div class="bar"><h1 id="name"></h1><button id="lock">Lock</button></div>
+<p id="fresh"></p><button id="refresh">Refresh menu</button>
+<p>Unpaid orders only. Keep this screen unlocked for automatic sync. The kitchen receives orders after server acceptance. Stock changes when preparation starts.</p>
+<div class="grid"><section><h2>Menu</h2><input id="search" type="search" placeholder="Search menu" aria-label="Search menu"><div id="products"></div></section>
+<aside><section><h2>New order</h2><select id="mode" aria-label="Order type"><option>Takeaway</option><option>Dine-in</option></select>
+<input hidden id="table" maxlength="24" placeholder="Table number" aria-label="Table number">
+<div id="cart"></div><h3 id="total"></h3><button class="primary" id="save">Review &amp; queue</button></section>
+<section><div class="bar"><h2 id="count"></h2><button id="sync">Sync now</button></div><p id="status" role="status"></p><div id="pending"></div>
+<details><summary>Last 10 synced</summary><div id="history"></div></details></section></aside></div></div>
+</main></body></html>

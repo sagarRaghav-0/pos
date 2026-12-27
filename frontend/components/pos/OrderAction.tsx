@@ -11,14 +11,16 @@ type Draft = {
     lines: Pick<Line,"productId"|"variantId"|"quantity"|"choices">[];
 };
 type Props = {
+    member?:import("./Customers").Member|null;
     claim?:{id:string;token:string};
     outletId: string; draft: Draft; cart: Line[]; expected: number;
     lock: (value:boolean)=>void; saved: (message:string)=>void;
 };
 type Review = { payload:string; confirmation:string; orderId:string };
-export function OrderAction({claim,outletId,draft,cart,expected,lock,saved}: Props) {
+export function OrderAction({member,claim,outletId,draft,cart,expected,lock,saved}: Props) {
     const {getToken}=useAuth();
-    const payload=JSON.stringify(draft);
+    const customer=member?{id:member.id,reward:member.reward,version:member.version}:undefined;
+    const payload=JSON.stringify({draft,customer,claim});
     const [review,setReview]=useState<Review|null>(null);
     const [busy,setBusy]=useState(false);
     const [uncertain,setUncertain]=useState(false);
@@ -36,7 +38,7 @@ export function OrderAction({claim,outletId,draft,cart,expected,lock,saved}: Pro
             const token=await getToken();
             const base=process.env.NEXT_PUBLIC_API_URL?.trim().replace(/\/+$/,"");
             if(!base || !token)throw Error("Check your sign-in and API settings.");
-            const body=checked ? {draft,claim,confirmation:checked.confirmation,orderId:checked.orderId} : {draft,claim};
+            const body=checked ? {draft,claim,customer,confirmation:checked.confirmation,orderId:checked.orderId} : {draft,claim,customer};
             if(checked)keepLocked=true;
             const response=await fetch(base+"/api/outlets/"+outletId+"/pos/"+(checked?"orders":"quote"),{
                 method:"POST",signal:ctrl.signal,cache:"no-store",
@@ -74,7 +76,7 @@ export function OrderAction({claim,outletId,draft,cart,expected,lock,saved}: Pro
     return <div className="mt-3 grid gap-2">
         {warning && <div role="alert" className="text-sm text-tomato">{warning}</div>}
         {uncertain && checked && <p>Save unconfirmed. Keep this page open and retry with reference {checked.orderId}.</p>}
-        {checked && !uncertain && <p role="status">Server verified · {draft.mode} · {money(expected)}</p>}
+        {checked && !uncertain && <p role="status">Server verified · {member?member.name+" · ":""}{draft.mode} · {money(expected)}</p>}
         <button type="button" disabled={busy} className={s.primary} onClick={submit}>
             {busy ? "Please wait…" : uncertain ? "Retry same order" : checked ? "Place order · "+money(expected) : "Review order"}
         </button>

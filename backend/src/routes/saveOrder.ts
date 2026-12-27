@@ -1,10 +1,15 @@
+import {currentRewards} from "../models/RewardChange";
+import {Customer} from "../models/Customer";
+import {summary,link,istDay,checkOffer} from "../services/loyalty";
+import {lockFloor,floorKey,openTables} from "./tableLock";
+import {tableKey} from "../services/tables";
 import {Held,closeCart} from "./holds.routes";
 import {owned} from "../services/holds";
 import {randomUUID} from "node:crypto";
 import {addItems,appendRound,additionFilter} from "../services/rounds";
 import { editFilter, revise } from "../services/orderEdit";
 import { createHash } from "node:crypto";
-import mongoose, { Schema } from "mongoose";
+import mongoose, { Schema,type ClientSession } from "mongoose";
 import type { Request, Response } from "express";
 import type { BusinessAccess } from "../middlewares/business.middleware";
 import { loadBillingRules } from "./billingRules.routes";
@@ -14,9 +19,11 @@ const orderSchema = new Schema({
     _id: {type:String,required:true},
     businessId: {type:String,required:true}, outletId: {type:String,required:true},
     createdBy: {type:String,required:true}, status: {type:String,default:"PLACED"},
+    loyalty:Schema.Types.Mixed,customerId:String,reward:String,birthdayYear:String,
     paymentStatus: {type:String,default:"UNPAID"},
     payment: {type:Schema.Types.Mixed},
     cancellation: {type:Schema.Types.Mixed},
+    tableMoves:{type:[Schema.Types.Mixed],default:undefined},
     editNo:{type:Number,default:0},
     edits:[{at:Date,by:String,reason:String,previous:Schema.Types.Mixed,from:Number,to:Number}],
     rounds:{type:Schema.Types.Mixed},
@@ -24,6 +31,7 @@ const orderSchema = new Schema({
     snapshot: {type:Schema.Types.Mixed,required:true},
     requestHash: {type:String,required:true},
 }, {timestamps:true});
+orderSchema.index({businessId:1,outletId:1,customerId:1,createdAt:-1});
 orderSchema.index({businessId:1,outletId:1,status:1,createdAt:1});
 orderSchema.index({businessId:1,outletId:1,createdAt:-1});
 orderSchema.index({businessId:1,outletId:1,paymentStatus:1,createdAt:-1,_id:-1});
@@ -39,7 +47,7 @@ export async function checkout(req: Request,res: Response,access: BusinessAccess
     const saving = req.path.toLowerCase().startsWith("/orders");
     const body = req.body;
     if (!body || typeof body !== "object" || Array.isArray(body) ||
-        Object.keys(body).some(k=>!(saving ? ["draft","confirmation","orderId","claim"] : ["draft","claim"]).includes(k))) {
+        Object.keys(body).some(k=>!(saving ? ["draft","confirmation","orderId","claim","customer"] : ["draft","claim","customer"]).includes(k))) {
         return reject(400,"Invalid order request.");
     }
     const orderId = body.orderId;
@@ -63,22 +71,50 @@ export async function checkout(req: Request,res: Response,access: BusinessAccess
         if(body.claim!==undefined&&!await Held.exists(owned(access,body.claim))){
             return reject(409,"Cart no longer reserved. Reload held orders.");
         }
-        const confirmation=digest({scope,snapshot,claim:body.claim});
+        const selection=link(body.customer);
+        const day=istDay();
+        const settings=selection?await currentRewards({businessId,outletId}):undefined;
+        if(settings && (body.customer.version??0)!==settings.version)throw new BillError("Rewards changed. Search for this customer again.");
+        const member=selection?{...selection,loyalty:settings?.policy,birthdayYear:selection.reward==="birthday"?day.slice(0,4):undefined}:undefined;
+        async function validate(session?:ClientSession){
+            if(!member||!settings)return;
+            if(session&&(await currentRewards({businessId,outletId},session)).version!==settings.version)
+                throw new BillError("Rewards changed. Refresh the customer profile.");
+            const filter={businessId,outletId,_id:member.customerId};
+            const customer=session?await Customer.findOneAndUpdate(filter,{$inc:{revision:1}},{session}).lean():await Customer.findOne(filter).lean();
+            if(!customer)throw new BillError("Customer unavailable at this outlet.");
+            if(member.reward==="none")return;
+            const query=Order.find({businessId,outletId,customerId:member.customerId})
+                .select("createdAt payment.at loyalty status paymentStatus reward birthdayYear snapshot.payable snapshot.tax snapshot.deliveryPaise");
+            if(session)query.session(session);
+            checkOffer(member.reward,snapshot,summary(await query.lean(),customer.birthday,day,settings.policy),settings.policy);
+        }
+        if(!saving)await validate();
+        const confirmation=digest({scope,snapshot,claim:body.claim,member});
         if(!saving){
             res.json({success:true,data:{outletId,confirmation,snapshot}});
             return;
         }
         if(confirmation!==body.confirmation)return reject(409,"Prices or selections changed. Review the current menu.");
         try{
-            const record={_id:orderId,...scope,snapshot,requestHash};
-            if(body.claim===undefined)await Order.create(record);
+            const record={_id:orderId,...scope,...member,snapshot,requestHash};
+            if(!member&&body.claim===undefined&&snapshot.mode!=="Dine-in")await Order.create(record);
             else await mongoose.connection.transaction(async session=>{
+                await validate(session);
+                if(snapshot.mode==="Dine-in"){
+                    await lockFloor(floorKey(access),session);
+                    const occupied=await Order.find(openTables(access)).select("snapshot.table").session(session).lean();
+                    if(occupied.some(o=>tableKey(o.snapshot.table)===tableKey(snapshot.table)))
+                        throw new BillError("Table occupied. Use Order history or choose another table.");
+                }
+                if(body.claim!==undefined){
                 const closed=await Held.updateOne(owned(access,body.claim),closeCart(createdBy,orderId),{session});
                 if(closed.modifiedCount!==1)throw new BillError("Already placed or reservation expired. Check order history.");
+                }
                 await Order.create([record],{session,ordered:true});
             });
         }catch(e){
-            if(body.claim!==undefined && await replay())return;
+            if((member||body.claim!==undefined||snapshot.mode==="Dine-in") && await replay())return;
             if((e as {code?:number} | null)?.code===11000 && await replay())return;
             throw e;
         }
@@ -100,9 +136,11 @@ export async function editCheckout(req: Request,res: Response,access: BusinessAc
     const conflict=()=>fail(409,"Order changed or closed. Go back and refresh order history.");
     try{
         const filter=editFilter(businessId,outletId,id,editNo);
-        const order=await Order.findOne(filter).select("snapshot").lean();
+        const order=await Order.findOne(filter).select("snapshot reward loyalty").lean();
         if(!order){conflict();return;}
         const snapshot=revise(order.snapshot,lines,menu,await loadBillingRules(businessId));
+        if((order.reward==="points"||order.reward==="birthday")&&(snapshot.subtotal<=snapshot.discount||snapshot.subtotal<(order.loyalty?.minimum??0)))
+            throw new BillError("The edited subtotal is too low for this reward.");
         const token=digest({filter,userId,reason,snapshot});
         const {subtotal,tax,discount,deliveryPaise,payable}=snapshot;
         if(confirmation===undefined){

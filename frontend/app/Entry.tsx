@@ -375,7 +375,7 @@ function Workspace({
                 {/* Dashboard Content */}
 
                 {area === "dashboard" && (
-                    <SalesDashboard outletId={current.outletId} outletName={[current.outlet,current.city].filter(Boolean).join(" • ")} />
+                    <SalesDashboard owner={current.role==="OWNER"} outletId={current.outletId} outletName={[current.outlet,current.city].filter(Boolean).join(" • ")} />
                 )}
 
                 {/* POS Content */}

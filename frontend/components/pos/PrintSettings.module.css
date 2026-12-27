@@ -1,0 +1,9 @@
+dialog.panel{width:min(94vw,39rem)}
+.panel fieldset{min-width:0;margin:0 0 1rem}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr));gap:.7rem;margin:.6rem 0}
+.grid section{background:white;border:1px solid #e4dcd3;border-radius:1rem;padding:0 .85rem}
+.panel h3,.grid label:first-child{font-weight:800}
+.panel h3{margin-top:1.3rem}
+.panel input[type=checkbox]{display:inline-block;width:1.1rem;height:1.1rem;vertical-align:middle;margin:0 .5rem 0 0;accent-color:#c72222}
+.panel input:not([type=checkbox]),.panel select{display:block;width:100%;border:1px solid #e4dcd3;padding:.62rem;border-radius:.65rem;background:white;margin:.25rem 0}
+.panel [role=status]{font-weight:700;color:#913114}

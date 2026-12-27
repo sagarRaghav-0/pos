@@ -1,3 +1,13 @@
+import {feedbackRoutes} from "./feedback.routes";
+import {rewards} from "./rewards.routes";
+import {customers} from "./customers.routes";
+import {backupRoutes} from "./backups.routes";
+import {expenseRoutes} from "./expenses.routes";
+import {payrollRoutes} from "./payroll.routes";
+import {employeeRoutes} from "./employees.routes";
+import {printingRoutes} from "./printing.routes";
+import {tablesRoutes} from "./tables.routes";
+import {registerRoutes} from "./register.routes";
 import {holdRoutes,saveHold} from "./holds.routes";
 import { auditRoutes } from "./audits.routes";
 import { transferRoutes } from "./transfers.routes";
@@ -29,6 +39,9 @@ import { buildPosMenu } from "../services/posMenu.service";
 
 export const posRoutes = Router({ mergeParams: true });
 
+posRoutes.use("/feedback",feedbackRoutes);
+posRoutes.use("/loyalty-settings",rewards);
+posRoutes.use("/customers",customers);
 const menu: RequestHandler = async (req, res) => {
     res.set("Cache-Control", "private, no-store");
     const access: BusinessAccess | undefined = res.locals.businessAccess;
@@ -76,6 +89,13 @@ posRoutes.post(["/quote", "/orders","/edit-order","/add-items","/hold-cart"], re
 posRoutes.use("/holds",holdRoutes);
 posRoutes.use("/billing-settings", billingRulesRoutes);
 posRoutes.use("/kitchen", kitchenRoutes);
+posRoutes.use("/backups",backupRoutes);
+posRoutes.use("/expenses",expenseRoutes);
+posRoutes.use("/payroll",payrollRoutes);
+posRoutes.use("/employees",employeeRoutes);
+posRoutes.use("/printing",printingRoutes);
+posRoutes.use("/tables",tablesRoutes);
+posRoutes.use("/register",registerRoutes);
 posRoutes.use("/payments", paymentRoutes);
 posRoutes.use("/history", historyRoutes);
 posRoutes.use("/sales", salesRoutes);

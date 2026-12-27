@@ -25,6 +25,7 @@ export default function AccessDenied() {
                     owner or administrator.
                 </p>
 
+                <Link className="block underline" href="/staff-code">Get a new staff code</Link>
                 <Link
                     href="/"
                     className="inline-block rounded-lg bg-orange-500 px-6 py-3 font-semibold text-black transition-colors hover:bg-orange-400"

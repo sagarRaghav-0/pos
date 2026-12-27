@@ -23,7 +23,7 @@ function add(t:Table,cost:number|null|undefined){
     if(cost==null)t.unknown++;
     else t.known=integer(t.known+integer(cost));
 }
-export function inventory(source:Source,span:{start:Date;end:Date}){
+export function inventory(source:Source,span:{start:Date;end:Date},cancelled=new Set<string>()){
     const {items,stocks,purchases,kitchen,changes}=source;
     const stock=table("Current stock",["Ingredient","Unit","On hand","Minimum","Status","Value INR","Catalogue"],"Known stock value");
     const bought=table("Purchases",["Received IST","Invoice","Supplier","Ingredient","Unit","Received","Line total INR"],"Invoice total");
@@ -77,11 +77,13 @@ export function inventory(source:Source,span:{start:Date;end:Date}){
             else g.cost=integer(g.cost+positive(x.costPaise));
             add(used,x.costPaise);
             groups.set(x.ingredientId,g);
-            move(k.at,x,"Kitchen",-x.amount,"#"+k.orderId.slice(0,8).toUpperCase(),x.costPaise==null?null:-x.costPaise);
+            move(k.at,x,cancelled.has(k.orderId)?"Kitchen · cancelled":"Kitchen",-x.amount,"#"+k.orderId.slice(0,8).toUpperCase(),x.costPaise==null?null:-x.costPaise);
         }
     }
     for(const g of groups.values())used.rows.push([g.name,g.unit,qty(g.amount),qty(g.missing),g.missing===g.amount?null:money(g.cost)]);
     used.detail="Prepared tickets · "+kitchen.length+" · Includes unpaid orders";
+    const cancelledCount=kitchen.filter(k=>cancelled.has(k.orderId)).length;
+    if(cancelled.size)used.detail+=" · Cancelled tickets with deductions "+cancelledCount+" of "+cancelled.size;
     for(const x of changes){
         check(x.delta!==0&&(x.changePaise==null||x.changePaise===0||Math.sign(x.delta)===Math.sign(x.changePaise)));
         move(x.at,x,x.kind,x.delta,x.reason,x.changePaise);

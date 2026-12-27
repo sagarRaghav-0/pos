@@ -1,0 +1,10 @@
+dialog.panel{width:min(94vw,35rem);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.panel h3{font-weight:800;font-size:1.09rem;margin:.9rem 0 .5rem}
+.panel summary{cursor:pointer;font-weight:700;padding:.7rem 0}
+.panel small{margin-top:.45rem}
+.panel [role=alert]{color:#a11b1b}
+.panel [role=status]{color:#386641}
+.summary{min-width:0;background:white;border:1px solid #e6ded6;border-radius:.85rem;padding:.9rem;margin:.8rem 0}
+.summary dl>div{display:flex;justify-content:space-between;padding:.3rem 0}
+.summary dl>div:last-child{font-weight:800;border-top:1px dashed #d9cec5;color:#b32020;margin-top:.42rem;padding:.7rem 0}
+.panel nav button:last-child{background:#c72222;color:white}

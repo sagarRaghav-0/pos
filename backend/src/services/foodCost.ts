@@ -71,3 +71,23 @@ export function totals(sales:Sale[],matched:Movement[],used:Movement[],adjustmen
         products:Array.from(products.values(),p=>({...margin(p),name:p.name})).sort((a,b)=>b.net-a.net),
         ingredients:Array.from(ingredients.values()).sort((a,b)=>a.name.localeCompare(b.name))};
 }
+
+export function costDetails(sales:Pick<Sale,"_id"|"rounds">[],matched:Movement[],cancelled:Set<string>,used:Movement[]){
+    const details:string[]=[];
+    const ref=(id:string)=>"#"+String(id).slice(0,8).toUpperCase();
+    function inspect(label:string,m?:Movement){
+        if(details.length>=30)return;
+        if(!m?.lines.length){details.push(label+" · No saved kitchen deduction");return}
+        const names=[...new Set(m.lines.filter(l=>l.costPaise==null).map(l=>l.name||"Unnamed ingredient"))];
+        if(names.length)details.push(label+" · Missing saved cost for "+names.join(", "));
+    }
+    const tickets=new Map(matched.map(m=>[m.orderId,m] as const));
+    for(const o of sales){
+        for(const t of o.rounds?.length?o.rounds:[{id:o._id}]){
+            inspect("Order "+ref(o._id)+(t.id===o._id?"":" · Ticket "+ref(t.id)),tickets.get(t.id));
+        }
+    }
+    const movements=new Map(used.map(m=>[m.orderId,m] as const));
+    for(const id of cancelled)inspect("Cancelled ticket "+ref(id),movements.get(id));
+    return details;
+}

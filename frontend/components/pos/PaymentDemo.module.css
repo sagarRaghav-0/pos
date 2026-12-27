@@ -1,0 +1,14 @@
+button.launch{border-style:dashed;color:#574a38}
+dialog.panel{width:min(94vw,32rem);font-variant-numeric:tabular-nums}
+.panel header small{color:#a22220;font-weight:800;letter-spacing:.12em}
+.panel h3,.panel summary{font-weight:800;margin:.7rem 0}
+.card,.bill{background:white;border-radius:1rem;padding:.85rem 1rem;margin:.9rem 0;border:1px solid #eadfd2}
+.bill{background:#282421;color:white}
+.bill div,.card div{display:flex;justify-content:space-between;align-items:center;gap:.5rem;padding:.35rem 0}
+.bill b{background:#ffdc8b;color:#302317;border-radius:2rem;padding:.25rem .75rem;font-size:.9rem}
+.bill div:last-child{border-top:1px dashed #938c82;margin-top:.5rem;font-size:1.18rem}
+.panel [role=status]{color:#4e4335;font-weight:700}
+.panel [role=alert]{color:#b32020}
+.panel summary{cursor:pointer}
+.panel li{padding:.4rem 0;border-bottom:1px solid #e4ddd5}
+.panel details{margin-bottom:1rem}
