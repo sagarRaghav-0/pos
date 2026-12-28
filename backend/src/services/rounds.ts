@@ -1,3 +1,4 @@
+import {applyOffer,type Offer} from "./offers";
 import {quote,calculateAmounts,BillError} from "./quote";
 import {advance,active,ticket,type Stage} from "./kitchen";
 import {editVersion} from "./orderEdit";
@@ -25,9 +26,12 @@ export function addItems(order:Running,raw:unknown,menu:Parameters<typeof quote>
     // Price only the new food. Retain the original bill's customer details and delivery fee.
     const extra=quote({mode:"Takeaway",name:"",phone:"",fee:0,discount:0,discountMode:"Fixed",
         lines:raw,version:old.rules.version},menu,rules);
+    const promo=(old as {promotion?:Offer}).promotion;
     const amounts=calculateAmounts(old.subtotal+extra.subtotal,old.discountMode,old.discountInput,old.deliveryPaise,rules);
-    const snapshot={...old,...amounts,lines:[...old.lines,...extra.lines]};
-    return {snapshot,summary:{...amounts,lines:extra.lines,deliveryPaise:old.deliveryPaise,from:old.payable}};
+    const combined={...old,...amounts,lines:[...old.lines,...extra.lines]};
+    const snapshot=promo?applyOffer(combined,promo,menu):combined;
+    const {subtotal,discount,deliveryPaise,tax,payable}=snapshot;
+    return {snapshot,summary:{subtotal,discount,tax,payable,lines:extra.lines,deliveryPaise,from:old.payable}};
 }
 export function appendRound(order:Running,snapshot:Bill,id:string,by:string,at:Date){
     return [...parts(order),{id,by,at,status:"PLACED",start:order.snapshot.lines.length,end:snapshot.lines.length,

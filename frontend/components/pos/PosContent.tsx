@@ -1,4 +1,5 @@
 "use client";
+import {Coupon} from "../dashboard/Offers";
 import Customers,{type Member} from "./Customers";
 import PrintSettings from "./PrintSettings";
 import PaymentDemo from "./PaymentDemo";
@@ -186,6 +187,7 @@ function Billing({ menu:initialMenu, outletName, initialPolicy }: { menu: Menu; 
     const subtotal = total(cart);
     const fee = delivery ? deliveryPaise(details.fee) : 0;
     const [member,setMember]=useState<Member|null>(null);
+    const [code,setCode]=useState("");
     const reward=!!member&&member.reward!=="none";
     const [manual, setAdjustments] = useState<DraftAdjustments>(noAdjustments);
     const adjustments:DraftAdjustments=reward?{...noAdjustments,discountMode:"Fixed",discount:(member!.discount/100).toFixed(2)}:manual;
@@ -222,7 +224,7 @@ function Billing({ menu:initialMenu, outletName, initialPolicy }: { menu: Menu; 
     }
     function change(key: string, delta: number) {
         if (cart.length === 1 && cart.some(row => row.key === key && row.quantity + delta <= 0)) {
-            setMember(null);
+            setCode("");setMember(null);
             setAdjustments(noAdjustments);
         }
         setCart(old => old.map(r => r.key === key ? { ...r, quantity: r.quantity + delta } : r).filter(r => r.quantity > 0));
@@ -275,21 +277,21 @@ function Billing({ menu:initialMenu, outletName, initialPolicy }: { menu: Menu; 
             <aside ref={order} className={s.order} aria-label="Current order">
                 <div className={s.row}><h2 className="font-anton text-2xl">Current order</h2>
                     <span className={s.count} aria-live="polite">{count} {count === 1 ? "item" : "items"}</span></div>
-                <HeldOrders key={claim?.id??"new"} outletId={menu.outletId} draft={draft} claim={claim} locked={locked||!!member}
+                <HeldOrders key={claim?.id??"new"} outletId={menu.outletId} draft={draft} claim={claim} locked={locked||!!member||!!code}
                     empty={!cart.length&&!Object.values(details).some(Boolean)}
                     clear={message=>{
-                        setMember(null);setClaim(null);setCart([]);setDetails(blankDetails);setMode("Dine-in");
+                        setCode("");setMember(null);setClaim(null);setCart([]);setDetails(blankDetails);setMode("Dine-in");
                         setAdjustments(noAdjustments);setReceipt(message);setSearch("");setCategory("");
                     }}
                     resume={(lease,d,lines,fresh,current)=>{
-                        setMember(null);setMenu(fresh);setPolicy(current);setClaim(lease);setCart(lines);setMode(d.mode);
+                        setCode("");setMember(null);setMenu(fresh);setPolicy(current);setClaim(lease);setCart(lines);setMode(d.mode);
                         setDetails({name:d.name,table:d.table,address:d.address,phone:d.phone,fee:d.fee?(d.fee/100).toFixed(2):""});
                         setAdjustments({...noAdjustments,discountMode:d.discountMode,discount:d.discount?(d.discount/100).toFixed(2):""});
                         setSearch("");setCategory("");setReceipt("");order.current?.scrollTo({top:0});
                     }}/>
                 {receipt && <div role="status" className="my-3 rounded-xl bg-green-50 p-3 text-sm font-bold text-green-900">Last saved · {receipt}</div>}
                 <div inert={locked}>
-                <Customers outletId={menu.outletId} owner={policy.owner} member={member} choose={setMember}
+                <Customers outletId={menu.outletId} owner={policy.owner} member={member} choose={m=>{if(m&&m.reward!=="none")setCode("");setMember(m);}}
                     canReward={(value,min)=>subtotal>=min&&subtotal>value&&discountAllowed(subtotal,"Fixed",value,rules)} />
                 <RuleEditor data={policy} apply={setPolicy} />
                 <div className={s.fulfilment}>
@@ -341,7 +343,8 @@ function Billing({ menu:initialMenu, outletName, initialPolicy }: { menu: Menu; 
                         <button type="button" className={s.icon} aria-label={"Remove " + item.name} onClick={() => change(item.key, -item.quantity)}><Trash2 size={16} /></button>
                     </div>
                 </li>)}</ul>
-                {cart.length > 0 && !reward && <details className="mb-4 rounded-xl border border-border p-3">
+                {cart.length>0&&!reward&&<Coupon menu={menu} code={code} change={value=>{setCode(value);if(value)setAdjustments(noAdjustments);}}/>}
+                {cart.length > 0 && !reward && !code && <details className="mb-4 rounded-xl border border-border p-3">
                     <summary className="cursor-pointer text-sm font-bold">Discount &amp; tax</summary>
                     <div className={s.fulfilment}>
                         <div className={s.modeChoice} role="group" aria-label="Discount type">
@@ -367,19 +370,19 @@ function Billing({ menu:initialMenu, outletName, initialPolicy }: { menu: Menu; 
                     {bill.discount != null && bill.discount > 0 && <div className={s.row}>
                         <span>Discount</span><span>−{money(bill.discount)}</span>
                     </div>}
-                    {bill.tax != null && rules.taxMode !== "Off" && <div className={s.row}>
+                    {!code && bill.tax != null && rules.taxMode !== "Off" && <div className={s.row}>
                         <span>Tax ({rules.taxBps / 100}% {rules.taxMode.toLowerCase()})</span><span>{money(bill.tax)}</span>
                     </div>}
                     {delivery && cart.length > 0 &&
                         <div className={s.row}><span>Delivery charge</span><span>{fee === null ? "—" : money(fee)}</span></div>}
                     {cart.length > 0 && <div className={s.row} aria-live="polite">
-                        <strong>Total</strong><b>{amount === null ? "—" : money(amount)}</b>
+                        <strong>{code?"Before coupon":"Total"}</strong><b>{amount === null ? "—" : money(amount)}</b>
                     </div>}
                     {draft && amount !== null &&
-                        <OrderAction outletId={menu.outletId} lock={setLocked} cart={cart} expected={amount}
+                        <OrderAction coupon={code||undefined} outletId={menu.outletId} lock={setLocked} cart={cart} expected={amount}
                             draft={draft} claim={claim??undefined} member={member}
                             saved={message => {
-                                setMember(null); setClaim(null); setReceipt(message.replace(/ · Unpaid$/, "")); setCart([]); setAdjustments(noAdjustments);
+                                setCode("");setMember(null); setClaim(null); setReceipt(message.replace(/ · Unpaid$/, "")); setCart([]); setAdjustments(noAdjustments);
                                 setDetails(blankDetails); setLocked(false);
                                 order.current?.scrollTo({ top: 0 });
                             }} />}

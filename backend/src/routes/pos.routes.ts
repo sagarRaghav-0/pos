@@ -1,3 +1,4 @@
+import {offers} from "./offers.routes";
 import {deliveries} from "./delivery.routes";
 import {feedbackRoutes} from "./feedback.routes";
 import {rewards} from "./rewards.routes";
@@ -40,6 +41,7 @@ import { buildPosMenu } from "../services/posMenu.service";
 
 export const posRoutes = Router({ mergeParams: true });
 
+posRoutes.use("/offers",offers);
 posRoutes.use("/deliveries",deliveries);
 posRoutes.use("/feedback",feedbackRoutes);
 posRoutes.use("/loyalty-settings",rewards);

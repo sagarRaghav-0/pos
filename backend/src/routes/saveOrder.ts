@@ -1,3 +1,5 @@
+import {Outlet} from "../models/Outlet";
+import {active,eligible,applyOffer,singleDiscount,couponCode,type Offer} from "../services/offers";
 import {currentRewards} from "../models/RewardChange";
 import {Customer} from "../models/Customer";
 import {summary,link,istDay,checkOffer} from "../services/loyalty";
@@ -32,6 +34,7 @@ const orderSchema = new Schema({
     snapshot: {type:Schema.Types.Mixed,required:true},
     requestHash: {type:String,required:true},
 }, {timestamps:true});
+orderSchema.index({businessId:1,outletId:1,"snapshot.promotion.code":1,status:1});
 orderSchema.index({businessId:1,outletId:1,customerId:1,createdAt:-1});
 orderSchema.index({businessId:1,outletId:1,status:1,createdAt:1});
 orderSchema.index({businessId:1,outletId:1,createdAt:-1});
@@ -48,7 +51,7 @@ export async function checkout(req: Request,res: Response,access: BusinessAccess
     const saving = req.path.toLowerCase().startsWith("/orders");
     const body = req.body;
     if (!body || typeof body !== "object" || Array.isArray(body) ||
-        Object.keys(body).some(k=>!(saving ? ["draft","confirmation","orderId","claim","customer"] : ["draft","claim","customer"]).includes(k))) {
+        Object.keys(body).some(k=>!(saving ? ["draft","confirmation","orderId","claim","customer","coupon"] : ["draft","claim","customer","coupon"]).includes(k))) {
         return reject(400,"Invalid order request.");
     }
     const orderId = body.orderId;
@@ -68,7 +71,7 @@ export async function checkout(req: Request,res: Response,access: BusinessAccess
     try {
         if(saving && await replay())return;
         const rules=await loadBillingRules(businessId);
-        const snapshot=quote(body.draft,menu,rules);
+        const original=quote(body.draft,menu,rules);
         if(body.claim!==undefined&&!await Held.exists(owned(access,body.claim))){
             return reject(409,"Cart no longer reserved. Reload held orders.");
         }
@@ -77,7 +80,37 @@ export async function checkout(req: Request,res: Response,access: BusinessAccess
         const settings=selection?await currentRewards({businessId,outletId}):undefined;
         if(settings && (body.customer.version??0)!==settings.version)throw new BillError("Rewards changed. Search for this customer again.");
         const member=selection?{...selection,loyalty:settings?.policy,birthdayYear:selection.reward==="birthday"?day.slice(0,4):undefined}:undefined;
+        const outletFilter={businessId,_id:outletId,isActive:true};
+        let promo:Offer|undefined;
+        if(body.coupon!==undefined){
+            const code=couponCode(body.coupon);
+            singleDiscount(original.discountInput,member?.reward);
+            const location=await Outlet.findOne(outletFilter).select("+coupons").lean();
+            promo=(location?.coupons as Offer[]|undefined)?.find(p=>p.code===code);
+            if(!promo||!active(promo))throw new BillError("Coupon unavailable at this outlet or time.");
+        }
+        const snapshot=promo?applyOffer(original,promo,menu):original;
         async function validate(session?:ClientSession){
+            if(promo){
+                // Serialize final redemptions against other checkouts and administrative changes.
+                if(session){
+                    const locked=await Outlet.findOneAndUpdate(outletFilter,{$inc:{couponLock:1}},{session,returnDocument:"after",timestamps:false}).select("+coupons").lean();
+                    const current=(locked?.coupons as Offer[]|undefined)?.find(x=>x.code===promo?.code);
+                    if(!current||!active(current)||JSON.stringify(current)!==JSON.stringify(promo))throw new BillError("Offer changed. Review again.");
+                }
+                const live={businessId,outletId,status:{$ne:"CANCELLED"}};
+                const used={...live,"snapshot.promotion.code":promo.code};
+                const count=async(f:typeof live)=>{
+                    const q=Order.countDocuments(f);
+                    if(session)q.session(session);
+                    return await q;
+                };
+                const customerId=member?.customerId;
+                const uses=promo.limit?await count(used):0;
+                const personal=customerId&&promo.perCustomer?await count(Object.assign({},used,{customerId})):0;
+                const prior=customerId&&promo.first?await count(Object.assign({},live,{customerId})):0;
+                eligible(promo,customerId,uses,personal,prior>0);
+            }
             if(!member||!settings)return;
             if(session&&(await currentRewards({businessId,outletId},session)).version!==settings.version)
                 throw new BillError("Rewards changed. Refresh the customer profile.");
@@ -99,7 +132,7 @@ export async function checkout(req: Request,res: Response,access: BusinessAccess
         if(confirmation!==body.confirmation)return reject(409,"Prices or selections changed. Review the current menu.");
         try{
             const record={_id:orderId,...scope,...member,snapshot,requestHash};
-            if(!member&&body.claim===undefined&&snapshot.mode!=="Dine-in")await Order.create(record);
+            if(!promo&&!member&&body.claim===undefined&&snapshot.mode!=="Dine-in")await Order.create(record);
             else await mongoose.connection.transaction(async session=>{
                 await validate(session);
                 if(snapshot.mode==="Dine-in"){
@@ -115,7 +148,7 @@ export async function checkout(req: Request,res: Response,access: BusinessAccess
                 await Order.create([record],{session,ordered:true});
             });
         }catch(e){
-            if((member||body.claim!==undefined||snapshot.mode==="Dine-in") && await replay())return;
+            if((promo||member||body.claim!==undefined||snapshot.mode==="Dine-in") && await replay())return;
             if((e as {code?:number} | null)?.code===11000 && await replay())return;
             throw e;
         }

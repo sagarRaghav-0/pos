@@ -1,7 +1,7 @@
 import { discountAllowed, type Rules } from "./billingRules";
 
 type Catalog = { products: {
-    productId: string; name: string;
+    productId: string; name: string; categoryId?: string;
     variants: { variantId: string; name: string; pricePaise: number }[];
     addonGroups: { addonGroupId: string; name: string; minSelections: number; maxSelections: number;
         options: { optionId: string; name: string; pricePaise: number; maxQuantity?: number | null }[] }[];

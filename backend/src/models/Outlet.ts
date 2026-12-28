@@ -2,6 +2,9 @@ import { Schema, model } from "mongoose";
 
 const outletSchema = new Schema(
     {
+        coupons: {type: Schema.Types.Mixed, select:false},
+        couponRevision: {type:Number,select:false},
+        couponLock: {type:Number,select:false},
         businessId: {
             type: Schema.Types.ObjectId,
             ref: "Business",
