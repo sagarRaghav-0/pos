@@ -27,6 +27,7 @@ const orderSchema = new Schema({
     editNo:{type:Number,default:0},
     edits:[{at:Date,by:String,reason:String,previous:Schema.Types.Mixed,from:Number,to:Number}],
     rounds:{type:Schema.Types.Mixed},
+    dispatch: {type:Schema.Types.Mixed},
     kitchenHistory: [{ ticketId:String, status: String, at: Date, by: String }],
     snapshot: {type:Schema.Types.Mixed,required:true},
     requestHash: {type:String,required:true},

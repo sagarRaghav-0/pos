@@ -1,0 +1,15 @@
+import {test} from "node:test";
+import {strict as a} from "node:assert";
+import {advanceDelivery as act} from "../src/services/delivery";
+const m={name:"Test",id:"1"},other={name:"Other",id:"2"},h="HANDED_OFF";
+const assigned=act("PLACED",undefined,"assign","","owner",m);
+const sent=act(h,assigned,"send","","owner",m);
+const delivered=act(h,sent,"complete","","manager");
+test("assignment and handoff preserve actor and driver",()=>{a.equal(delivered.name,m.name);a.equal(delivered.by,"manager");a.equal(delivered.version,3);a.equal(assigned.history.length,1);a.deepEqual(delivered.history.map(e=>e.stage),["Assigned","Out for delivery","Delivered"])});
+test("only handoff allows dispatch",()=>{for(const status of ["PLACED","PREPARING","READY"])a.throws(()=>act(status,assigned,"send","","a",m))});
+test("no duplicate assignment or wrong driver",()=>{a.throws(()=>act(h,assigned,"assign","","a",m));a.throws(()=>act(h,assigned,"send","","a",other))});
+test("reassignment before dispatch",()=>a.equal(act(h,assigned,"assign","","a",other).id,"2"));
+test("failure needs a note and retry",()=>{a.throws(()=>act(h,sent,"fail","  ","a"));const failed=act(h,sent,"fail"," no answer ","a");a.equal(failed.note,"no answer");a.throws(()=>act(h,failed,"complete","","a"));a.equal(act(h,failed,"assign","","a",m).version,4)});
+test("no changes to delivered or cancelled orders",()=>{for(const op of ["send","assign","complete","fail"]){a.throws(()=>act(h,delivered,op,"note","a",other));a.throws(()=>act("CANCELLED",assigned,op,"note","a",other))}});
+test("no skipping stages or unknown action",()=>{for(const op of ["send","complete","fail","other"])a.throws(()=>act(h,undefined,op,"test","a",m))});
+test("reject missing employee or oversized note",()=>{a.throws(()=>act(h,undefined,"assign","","a"));a.throws(()=>act(h,sent,"complete","a".repeat(241),"a"))});
