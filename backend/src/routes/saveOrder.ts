@@ -1,5 +1,5 @@
 import {Outlet} from "../models/Outlet";
-import {active,eligible,applyOffer,singleDiscount,couponCode,type Offer} from "../services/offers";
+import {campaignCodes,active,eligible,applyOffer,singleDiscount,couponCode,type Offer} from "../services/offers";
 import {currentRewards} from "../models/RewardChange";
 import {Customer} from "../models/Customer";
 import {summary,link,istDay,checkOffer} from "../services/loyalty";
@@ -99,7 +99,7 @@ export async function checkout(req: Request,res: Response,access: BusinessAccess
                     if(!current||!active(current)||JSON.stringify(current)!==JSON.stringify(promo))throw new BillError("Offer changed. Review again.");
                 }
                 const live={businessId,outletId,status:{$ne:"CANCELLED"}};
-                const used={...live,"snapshot.promotion.code":promo.code};
+                const used={...live,"snapshot.promotion.code":{$in:campaignCodes(promo)}};
                 const count=async(f:typeof live)=>{
                     const q=Order.countDocuments(f);
                     if(session)q.session(session);

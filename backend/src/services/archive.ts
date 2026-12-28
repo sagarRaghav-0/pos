@@ -41,7 +41,7 @@ export const models={
     OutletProductSetting:"branch",OutletAddonSetting:"branch",CafeOutletStock:"branch",CafePurchase:"branch",
     CafeAdjustment:"branch",CafeStockAudit:"branch",CafeDeductionPolicy:"branch",CafeKitchenMovement:"branch",
     CafeTransfer:"transfer",CafeTransferEvent:"branch",CafePosOrder:"branch",CafeHeldCart:"branch",
-    CafeDrawer:"key",CafeClosing:"closing",CafePrintSettings:"key",CafeFloor:"key",CafeExpenseTags:"key",CafeOverhead:"month",CafeCustomer:"branch",CafeRewardChange:"branch",CafeFeedback:"branch"
+    CafeDrawer:"key",CafeClosing:"closing",CafePrintSettings:"key",CafeFloor:"key",CafeExpenseTags:"key",CafeOverhead:"month",CafeCustomer:"branch",CafeRewardChange:"branch",CafeFeedback:"branch",CafeOfferChange:"branch"
 } as const;
 export type ModelName=keyof typeof models;
 export const names=Object.keys(models) as ModelName[];

@@ -25,7 +25,7 @@ async function check(){
     const decoded=await inspect(file,"offline example password");
     A.deepEqual(decoded.meta,meta);
     const legacyCounts={...counts};
-    delete legacyCounts.CafeCustomer;delete legacyCounts.CafeRewardChange;delete legacyCounts.CafeFeedback;
+    delete legacyCounts.CafeCustomer;delete legacyCounts.CafeRewardChange;delete legacyCounts.CafeFeedback;delete legacyCounts.CafeOfferChange;
     const legacy=await seal(Buffer.concat([BSON.serialize({...meta,counts:legacyCounts}),...parts]),"offline example password");
     A.deepEqual((await inspect(legacy,"offline example password")).meta,meta);
     console.log("Local MongoDB driver and backup model check passed.");

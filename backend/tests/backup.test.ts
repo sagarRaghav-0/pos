@@ -28,7 +28,7 @@ test("scope checks owner business and branch",()=>{
  A.throws(()=>checkScope({...outlet,businessId:"*"}));
 });
 test("authentication secrets are not archived",()=>{
- A.equal(names.length,35);A.ok(!names.some(n=>String(n)==="StaffLinkCode"));
+ A.equal(names.length,36);A.ok(!names.some(n=>String(n)==="StaffLinkCode"));
 });
 test("owner identity required for business record",()=>{
  A.ok(belongs("Business",{_id:businessId,ownerId:owner},business));

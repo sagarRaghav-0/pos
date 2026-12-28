@@ -77,6 +77,7 @@ export async function inspect(file:Buffer,password:unknown){
     const data=await unseal(file,password),header=frame(data,0);
     const meta=BSON.deserialize(header) as Manifest;
     checkScope(meta);
+    if(meta.counts && !Object.hasOwn(meta.counts,"CafeOfferChange"))meta.counts.CafeOfferChange=0;
     if(meta.counts && !Object.hasOwn(meta.counts,"CafeFeedback"))meta.counts.CafeFeedback=0;
     if(meta.counts && !Object.hasOwn(meta.counts,"CafeRewardChange"))meta.counts.CafeRewardChange=0;
     // Archives created before customer profiles have no customer records.

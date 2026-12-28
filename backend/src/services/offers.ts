@@ -4,7 +4,7 @@ export type Offer={
     code:string; kind:"Percent"|"Fixed"|"BOGO"|"Combo"; value:number;
     target:"All"|"Product"|"Category"; item:string; second:string;
     minimum:number; cap:number; limit:number; perCustomer:number; first:boolean;
-    start:string; end:string; days:number[]; from:string; until:string; enabled:boolean;
+    start:string; end:string; days:number[]; from:string; until:string; enabled:boolean; archived?:boolean; codes?:string[]; revision?:number;
 };
 function ensure(ok:unknown,message:string):asserts ok {if(!ok)throw new BillError(message);}
 export function couponCode(raw:unknown){
@@ -40,7 +40,7 @@ export function parseOffer(b:Partial<Offer>):Offer{
 }
 export function active(p:Offer,now=new Date()){
     const ist=new Date(now.getTime()+19800000),str=ist.toISOString(),day=str.slice(0,10),time=str.slice(11,16);
-    return p.enabled&&(!p.start||p.start<=day)&&(!p.end||p.end>=day)&&p.days.includes(ist.getUTCDay())&&
+    return !p.archived&&p.enabled&&(!p.start||p.start<=day)&&(!p.end||p.end>=day)&&p.days.includes(ist.getUTCDay())&&
         (!p.from||(p.from<=time&&time<p.until));
 }
 export function eligible(p:Offer,customer:string|undefined,uses:number,personal:number,prior:boolean){
@@ -81,4 +81,35 @@ export function applyOffer(bill:Bill,p:Offer,menu:Menu){
 }
 export function singleDiscount(discount:number,reward?:string){
     ensure(!discount&&(!reward||reward==="none"),"Remove other discounts and rewards before applying a coupon.");
+}
+
+// A renamed campaign keeps its original code as the audit key. Never recycle codes across campaigns.
+export const campaignCodes=(p:Offer)=>p.codes?.length?p.codes:[p.code];
+export function changeOffer(rows:Offer[],input:{op:string;code?:unknown;enabled?:unknown;rule?:Partial<Offer>},version:number){
+    const {op}=input;
+    ensure(["create","edit","duplicate","toggle","archive","restore"].includes(op),"Invalid offer action.");
+    const code=op==="create"?"":couponCode(input.code);
+    const source=rows.find(p=>p.code===code);
+    ensure(op==="create"||source,"Coupon unavailable. Refresh offers.");
+    const adding=op==="create"||op==="duplicate";
+    const before=adding?undefined:source;
+    if(adding)ensure(rows.length<500,"Outlet limit of 500 codes reached.");
+    if(before)ensure(!!before.archived===(op==="restore"),"Refresh the current archive status.");
+    let next:Offer;
+    if(adding||op==="edit"){
+        ensure(input.rule,"Enter the offer terms.");
+        const parsed=parseOffer(input.rule);
+        ensure(!rows.some(p=>p!==before&&campaignCodes(p).includes(parsed.code)),"Code already used, archived or reserved by a previous name.");
+        const codes=[...new Set([...(before?campaignCodes(before):[]),parsed.code])];
+        next={...parsed,codes,enabled:before?.enabled??(op==="create"),archived:false};
+    }else{
+        ensure(before,"Coupon unavailable.");
+        if(op==="toggle"){
+            ensure(typeof input.enabled==="boolean"&&input.enabled!==before.enabled,"Refresh the coupon status.");
+            next={...before,enabled:input.enabled};
+        }else next={...before,enabled:false,archived:op==="archive"};
+    }
+    next.revision=version+1;
+    const updated=adding?[...rows,next]:rows.map(p=>p===before?next:p);
+    return {updated,next,before,sourceCode:op==="duplicate"?code:undefined};
 }
