@@ -20,6 +20,9 @@ const employeeSchema = new Schema(
             index: true,
         },
 
+        directoryOnly: Boolean,
+        duty: {type: String, maxlength: 120},
+
         name: {
             type: String,
             required: true,
@@ -33,7 +36,7 @@ const employeeSchema = new Schema(
 
         role: {
             type: String,
-            enum: ["MANAGER", "CASHIER", "KITCHEN"],
+            enum: ["MANAGER", "CASHIER", "KITCHEN", "SERVING", "DELIVERY"],
             required: true,
         },
 

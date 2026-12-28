@@ -1,3 +1,4 @@
+import {Order} from "./saveOrder";
 import {staffCode} from "./employees.routes";
 import { getAuth } from "@clerk/express";
 import { Router } from "express";
@@ -47,7 +48,7 @@ async function status(
 
     // Find employee assignments
     const staff = await Employee.find({
-        clerkUserId: uid,
+        clerkUserId: uid, directoryOnly: {$ne:true},
     })
         .session(session)
         .lean();
@@ -248,6 +249,7 @@ const readers = new Map<string, string[]>([
     ["kitchen", ["OWNER", "MANAGER", "CASHIER", "KITCHEN"]],
 
     ["menu", ["OWNER"]],
+    ["my-work", ["SERVING", "DELIVERY"]],
 ]);
 
 // GET /api/onboarding/outlets/:outletId/:area
@@ -307,10 +309,10 @@ onboarding.get(
                 ? null
                 : await Employee.findOne({
                     ...scope,
-                    clerkUserId: userId,
+                    clerkUserId: userId, directoryOnly: {$ne:true},
                     isActive: true,
                     role: {
-                        $in: ["MANAGER", "CASHIER", "KITCHEN"],
+                        $in: ["MANAGER", "CASHIER", "KITCHEN", "SERVING", "DELIVERY"],
                     },
                 }).lean();
 
@@ -324,12 +326,25 @@ onboarding.get(
                 return void res.sendStatus(403);
             }
 
+            if (area === "my-work" && employee) {
+                const jobs = role === "DELIVERY" ? await Order.find({
+                    businessId: String(business._id), outletId: String(outlet._id),
+                    "snapshot.mode": "Home delivery", status: {$ne: "CANCELLED"},
+                    "dispatch.id": String(employee._id),
+                    "dispatch.stage": {$in: ["Assigned", "Out for delivery"]}
+                }).select("dispatch.stage snapshot.name snapshot.address snapshot.phone").lean() : [];
+                res.json({outlet:outlet.name, role, name:employee.name, duty:employee.duty || "",
+                    jobs:jobs.map(j=>({id:j._id, stage:j.dispatch?.stage, name:j.snapshot.name,
+                        phone:j.snapshot.phone,address:j.snapshot.address}))});
+                return;
+            }
             // Return authorized outlet details
             res.json({
                 outletId: String(outlet._id),
                 business: business.name,
                 outlet: outlet.name,
                 city: outlet.city,
+                duty: employee?.duty,
                 role,
             });
 

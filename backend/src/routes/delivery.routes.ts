@@ -18,7 +18,7 @@ deliveries.post("/",requireBusinessAccess("OWNER","MANAGER"),async(req,res)=>{
         const b=req.body;
         if(b?.op==="list"){
             const [staff,orders]=await Promise.all([
-                Employee.find({...scope,isActive:true}).select("name role").sort({name:1}).lean(),
+                Employee.find({...scope,isActive:true,role:"DELIVERY"}).select("name role").sort({name:1}).lean(),
                 Order.find({...base,$or:[
                     {status:{$ne:"CANCELLED"},"dispatch.stage":{$ne:"Delivered"}},
                     {"dispatch.at":{$gte:new Date(Date.now()-30*86400000)}}
@@ -37,7 +37,7 @@ deliveries.post("/",requireBusinessAccess("OWNER","MANAGER"),async(req,res)=>{
         if(b.op==="assign"||b.op==="send"){
             const id=b.op==="assign"?b.employee:prev?.id;
             if(typeof id!=="string"||!/^[a-f0-9]{24}$/i.test(id))throw new DeliveryError("Select an employee.");
-            const employee=await Employee.findOne({...scope,isActive:true,_id:id}).select("name").lean();
+            const employee=await Employee.findOne({...scope,isActive:true,_id:id,...(b.op==="assign"?{role:"DELIVERY"}:{})}).select("name").lean();
             if(!employee)throw new DeliveryError("Employee unavailable at this outlet.");
             driver={id:String(employee._id),name:employee.name};
         }

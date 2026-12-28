@@ -41,7 +41,7 @@ employeeRoutes.get("/",async(_req,res)=>{
     try{
         const rows=await Employee.find(scope(a)).sort({name:1}).lean();
         const owner=a.role==="OWNER";
-        res.json({owner,rows:rows.map(e=>({id:String(e._id),name:e.name,role:e.role,isActive:e.isActive,
+        res.json({owner,rows:rows.map(e=>({id:String(e._id),duty:e.duty||"",linked:!e.directoryOnly,name:e.name,role:e.role,isActive:e.isActive,
             ...(owner?{phone:e.phone||"",revision:e.__v??0}:{})}))});
     }catch{res.status(500).json({message:"Could not load staff."})}
 });
@@ -57,13 +57,19 @@ const save:RequestHandler=async(req,res)=>{
         const branch=scope(a);
         await mongoose.connection.transaction(async session=>{
             let id:string,label:string;
-            if(adding){
+            let login:string|undefined;
+            if(req.body.code!==undefined){
                 const code=await Codes.findOneAndDelete({digest:staffDigest(req.body.code),expires:{$gt:new Date()}},{session}).lean();
                 if(!code)throw new StaffError("Code expired, invalid or already used. Ask for a fresh code.",409);
                 if(code._id===a.userId)throw new StaffError("You already own this outlet.");
                 const identity={...branch,clerkUserId:code._id};
                 if(await Employee.exists(identity).session(session))throw new StaffError("Already assigned here. Edit or reactivate the existing profile.",409);
-                const member=new Employee({...identity,...fields});
+                login=code._id;
+            }
+            if(adding){
+                // Reserve a unique internal key for the existing compound index until a login is linked.
+                const _id=new mongoose.Types.ObjectId();
+                const member=new Employee({...branch,_id,...fields,directoryOnly:!login,clerkUserId:login??"local:"+_id});
                 await member.save({session});
                 id=String(member._id);
                 label=changeLabel(null,fields);
@@ -72,11 +78,13 @@ const save:RequestHandler=async(req,res)=>{
                 const revision:number=req.body.revision;
                 const version=revision===0?{$or:[{__v:0},{__v:{$exists:false}}]}:{__v:revision};
                 const prior=await Employee.findOneAndUpdate({...branch,_id:id,...version},
-                    {$set:fields,$inc:{__v:1}},{session,returnDocument:"before",runValidators:true}).lean();
+                    {$set:{...fields,...(login?{clerkUserId:login,directoryOnly:false}:{})},$inc:{__v:1}},{session,returnDocument:"before",runValidators:true}).lean();
                 if(!prior)throw new StaffError("Record changed or unavailable. Refresh the directory.",409);
                 if(prior.clerkUserId===a.userId)throw new StaffError("Owner access cannot be edited.");
+                if(login&&!prior.directoryOnly)throw new StaffError("This employee already has a login.",409);
                 label=changeLabel(prior,fields);
             }
+            if(login)label+=" · Login linked";
             await new Changes({...branch,employeeId:id,actor:a.userId,at:new Date(),label}).save({session});
         });
         res.json({success:true});

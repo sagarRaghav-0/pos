@@ -3,7 +3,7 @@ import {strict as assert} from "node:assert";
 import {profile,activity,issueCode,staffDigest,changeLabel} from "../src/services/staff";
 const seed={role:"CASHIER",name:" Meera ",phone:"+919999999999"};
 test("new assignments start active and trim names",()=>assert.deepEqual(profile(seed,true),{...seed,name:"Meera",isActive:true}));
-for(const role of ["MANAGER","CASHIER","KITCHEN"])test("allow "+role,()=>assert.equal(profile({...seed,role},true).role,role));
+for(const role of ["MANAGER","CASHIER","KITCHEN","SERVING","DELIVERY"])test("allow "+role,()=>assert.equal(profile({...seed,role},true).role,role));
 for(const bad of [{role:"OWNER"},{role:{"$ne":""}},{clerkUserId:"another"},{outletId:"b"},{businessId:"x"},{name:" "},{phone:"123"},{isActive:true},{revision:1}]){
     test("reject "+JSON.stringify(bad),()=>assert.throws(()=>profile({...seed,...bad},true)));
 }
@@ -35,4 +35,15 @@ test("nullable Mongoose history skips unknown actors and dates",()=>{
     const events=activity([{_id:"12345678",edits:[{at:null,by:"a"},{at:new Date(1),by:null}],
         kitchenHistory:[{by:"a",at:new Date(2),status:null},{by:"a",at:null,status:"READY"}]}],"a");
     assert.deepEqual(events,[{at:new Date(2),label:"Kitchen update · #12345678"}]);
+});
+test("directory assignments accept duties without login and support linking later",()=>{
+    const entry=profile({...seed,duty:" Tables 2–6 "},true);
+    assert.equal(entry.duty,"Tables 2–6");
+    const next=profile({...entry,revision:0,duty:"Counter",code:issueCode().code},false);
+    assert.match(changeLabel(entry,next),/Work assignment/);
+    assert.equal("code" in next,false);
+});
+test("reject malformed assignments and client controlled login state",()=>{
+    for(const bad of [{directoryOnly:false},{code:"bad"},{duty:"x".repeat(121)},{duty:{}},{duty:"x\ny"}])
+        assert.throws(()=>profile({...seed,...bad},true));
 });

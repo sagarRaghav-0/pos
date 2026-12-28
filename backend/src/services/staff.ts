@@ -15,7 +15,7 @@ export function issueCode(now=Date.now()){
 export function profile(value:unknown,adding:boolean){
     if(!value||typeof value!=="object"||Array.isArray(value))throw new StaffError("Invalid employee.");
     const data=value as Record<string,unknown>;
-    const allowed=["name","phone","role",...(adding?["code"]:["revision","isActive"])];
+    const allowed=["name","phone","role","code","duty",...(adding?[]:["revision","isActive"])];
     if(Object.keys(data).some(k=>!allowed.includes(k)))throw new StaffError("Unexpected employee field.");
     const name=typeof data.name==="string"?data.name.trim():"";
     const phone=typeof data.phone==="string"?data.phone.trim():"";
@@ -23,17 +23,22 @@ export function profile(value:unknown,adding:boolean){
     if(!name||name.length>80||/[\x00-\x1f]/.test(name))throw new StaffError("Enter a name of up to 80 characters.");
     if((data.phone!==undefined&&typeof data.phone!=="string")||(phone&&!/^\+?\d{7,15}$/.test(phone)))
         throw new StaffError("Enter 7–15 digits with an optional + prefix.");
-    if(role!=="MANAGER"&&role!=="CASHIER"&&role!=="KITCHEN")throw new StaffError("Choose an employee role.");
+    if(role!=="MANAGER"&&role!=="CASHIER"&&role!=="KITCHEN"&&role!=="SERVING"&&role!=="DELIVERY")throw new StaffError("Choose an employee role.");
     if(!adding&&(typeof data.isActive!=="boolean"||typeof data.revision!=="number"||!Number.isSafeInteger(data.revision)||data.revision<0))
         throw new StaffError("Invalid edit. Refresh the directory.");
-    return {name,phone,role,isActive:adding||data.isActive===true} as const;
+    if(data.code!==undefined)staffDigest(data.code);
+    const duty=data.duty;
+    if(duty!==undefined&&(typeof duty!=="string"||duty.length>120||/[\x00-\x1f]/.test(duty)))
+        throw new StaffError("Enter a work assignment of up to 120 characters.");
+    return {name,phone,role,...(typeof duty==="string"?{duty:duty.trim()}:{}),isActive:adding||data.isActive===true} as const;
 }
-type Access={role:string,isActive:boolean};
+type Access={duty?:string|null,role:string,isActive:boolean};
 export function changeLabel(before:Access|null,after:Access){
     if(!before)return "Assigned as "+after.role;
     const labels=[];
     if(before.role!==after.role)labels.push(before.role+" → "+after.role);
     if(before.isActive!==after.isActive)labels.push(after.isActive?"Reactivated":"Deactivated");
+    if(after.duty!==undefined&&(before.duty||"")!==after.duty)labels.push("Work assignment updated");
     return labels.join(" · ")||"Profile updated";
 }
 type Event={at?:Date|string|null,by?:string|null,status?:string|null};

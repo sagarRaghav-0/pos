@@ -73,6 +73,9 @@ export function areaPath(
 
 // Determine default page based on role
 export function destination(item: LocationAccess): string {
+    if (item.role === "SERVING" || item.role === "DELIVERY") {
+        return /^[a-f0-9]{24}$/i.test(item.outletId) ? "/my-work?outlet="+item.outletId : "/access-denied";
+    }
     const home =
         item.role === "OWNER" || item.role === "MANAGER"
             ? "dashboard"

@@ -89,7 +89,7 @@ export default function Deliveries({outletId,outletName}:{outletId:string;outlet
                     <button onClick={()=>void run()}>{busy?"Loading…":"Refresh"}</button>
                 </div>
                 <small>Closed orders show the last 30 days of dispatch activity.</small>
-                {!staff.length&&!busy&&!error&&<p>Add active staff under Dashboard → Employees to assign deliveries.</p>}
+                {!staff.length&&!busy&&!error&&<p>Go to Dashboard → Employees and assign the Delivery role to an active employee. No login required.</p>}
                 {!selected.length&&!busy&&!error&&<p>No matching deliveries.</p>}
                 {selected.slice(page*10,page*10+10).map(r=><Ticket key={r._id+"-"+(r.dispatch?.version??0)} row={r} staff={staff} save={run}/>)}
                 {selected.length>10&&<div className={s.line}><button disabled={!page} onClick={()=>go(page-1)}>Previous</button>{page+1} / {Math.ceil(selected.length/10)}<button disabled={(page+1)*10>=selected.length} onClick={()=>go(page+1)}>Next</button></div>}

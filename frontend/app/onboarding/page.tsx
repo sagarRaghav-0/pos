@@ -41,6 +41,7 @@ function Setup() {
 
     const [access, setAccess] = useState<Access | null>(null);
     const [error, setError] = useState("");
+    const [ownerSetup,setOwnerSetup] = useState(false);
     const [saving, setSaving] = useState(false);
 
     const request = useCallback(
@@ -183,7 +184,20 @@ function Setup() {
                     <p>Checking your outlets...</p>
                 )}
 
-                {access?.stage === "new" && (
+                {access?.stage === "new" && !ownerSetup && (
+                    <div className="grid gap-5">
+                        <h1 className="text-3xl font-semibold">Welcome to Pizza Café</h1>
+                        <Link className="rounded-xl bg-orange-400 p-5 text-stone-950" href="/staff-code">
+                            <strong className="block text-xl">Join as employee →</strong>
+                            Get a one-time code for your café owner.
+                        </Link>
+                        <button className="rounded-xl border p-5 text-left" onClick={()=>setOwnerSetup(true)}>
+                            <strong className="block text-xl">Set up my café →</strong>
+                            Create a new business and its first outlet.
+                        </button>
+                    </div>
+                )}
+                {access?.stage === "new" && ownerSetup && (
                     <form
                         onSubmit={submit}
                         className="grid gap-5 sm:grid-cols-2"

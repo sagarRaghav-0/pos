@@ -37,6 +37,7 @@ type EntryProps = {
 
 type OutletDetails = LocationAccess & {
     city: string;
+    duty?: string;
 };
 
 // Page titles
@@ -372,6 +373,7 @@ function Workspace({
                 area={area}
             >
 
+                {current.duty && <p className="rounded-xl bg-white p-3"><strong>My assignment</strong> · {current.duty}</p>}
                 {/* Dashboard Content */}
 
                 {area === "dashboard" && (

@@ -117,7 +117,7 @@ export const requireBusinessAccess = (
             } else {
 
                 const employee = await Employee.findOne({
-                    clerkUserId: userId,
+                    clerkUserId: userId, directoryOnly: {$ne:true},
                     businessId: business._id,
                     outletId: outlet._id,
                     isActive: true,
