@@ -27,10 +27,13 @@ export function profile(value:unknown,adding:boolean){
     if(!adding&&(typeof data.isActive!=="boolean"||typeof data.revision!=="number"||!Number.isSafeInteger(data.revision)||data.revision<0))
         throw new StaffError("Invalid edit. Refresh the directory.");
     if(data.code!==undefined)staffDigest(data.code);
-    const duty=data.duty;
-    if(duty!==undefined&&(typeof duty!=="string"||duty.length>120||/[\x00-\x1f]/.test(duty)))
-        throw new StaffError("Enter a work assignment of up to 120 characters.");
-    return {name,phone,role,...(typeof duty==="string"?{duty:duty.trim()}:{}),isActive:adding||data.isActive===true} as const;
+    if(data.duty!==undefined&&typeof data.duty!=="string")
+        throw new StaffError("Work assignment must be text.");
+    const duty=data.duty?.replace(/\t+/g," ").trim();
+    if(duty&&duty.length>120)throw new StaffError("Work assignment exceeds 120 characters.");
+    if(duty&&/[\x00-\x1f]/.test(duty))
+        throw new StaffError("Work assignment contains a line break or hidden character. Retype it on one line.");
+    return {name,phone,role,...(typeof duty==="string"?{duty}:{}),isActive:adding||data.isActive===true} as const;
 }
 type Access={duty?:string|null,role:string,isActive:boolean};
 export function changeLabel(before:Access|null,after:Access){

@@ -47,3 +47,14 @@ test("reject malformed assignments and client controlled login state",()=>{
     for(const bad of [{directoryOnly:false},{code:"bad"},{duty:"x".repeat(121)},{duty:{}},{duty:"x\ny"}])
         assert.throws(()=>profile({...seed,...bad},true));
 });
+test("pasted delivery assignments trim spreadsheet whitespace on create and edit",()=>{
+    const person={name:"Test",phone:"",role:"DELIVERY"};
+    for(const duty of ["Hisar delivery zone","\tHisar delivery zone\t","Hisar\tdelivery zone\r\n"]){
+        assert.equal(profile({...person,duty},true).duty,"Hisar delivery zone");
+        assert.equal(profile({...person,duty,revision:0,isActive:true},false).duty,"Hisar delivery zone");
+    }
+    assert.equal(profile({...person,duty:"\t"},true).duty,"");
+    assert.equal(profile({...person,duty:"a".repeat(120)+"\t"},true).duty?.length,120);
+    assert.throws(()=>profile({...person,duty:"a".repeat(121)},true),/exceeds/);
+    assert.throws(()=>profile({...person,duty:"a\0b"},true),/hidden/);
+});

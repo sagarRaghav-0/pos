@@ -85,7 +85,7 @@ export default function Employees({outletId,outletName}:{outletId:string,outletN
                     <p>{draft.isActive?(link||draft.linked?"Login access for this role at this outlet only.":"Directory only · No login access."):"This employee will lose access to this outlet on their next protected request."}</p>
                     <div className={s.actions}><button onClick={()=>{setError("");setView("edit")}}>Go back</button>
                     <button className={s.primary} onClick={()=>run(save)}>Confirm {draft.isActive?"assignment":"deactivation"}</button></div>
-                </>:<form onSubmit={e=>{e.preventDefault();setView("review")}}>
+                </>:<form onSubmit={e=>{e.preventDefault();setDraft({...draft,duty:draft.duty?.replace(/\t+/g," ").trim()});setView("review")}}>
                     <h3>{draft.id?"Edit employee":"New employee"}</h3>
                     <p>You can assign work without a login.</p>
                     <label>Name<input required maxLength={80} value={draft.name} onChange={e=>setDraft({...draft,name:e.target.value})}/></label>
