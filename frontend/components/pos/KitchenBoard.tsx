@@ -87,7 +87,7 @@ export default function KitchenBoard({outletId,outletName}:Props){
         const interval=setInterval(tick,5000);
         document.addEventListener("visibilitychange",tick);
         return ()=>{disposed=true;clearInterval(interval);document.removeEventListener("visibilitychange",tick);controller?.abort();};
-    },[outletId]);
+    },[outletId,outletName]);
     const tickets=board?.tickets??[];
     const columns=filter==="All"?stages:[filter];
     return <section className={s.board} aria-label="Kitchen tickets">

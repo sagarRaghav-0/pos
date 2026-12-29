@@ -4,9 +4,9 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
+    "test": "node --import tsx --test tests/*.test.ts",
     "dev": "tsx watch src/server.ts",
-    "start": "tsx src/server.ts"
+    "start": "node --import tsx src/server.ts"
   },
   "keywords": [],
   "author": "",
@@ -21,14 +21,14 @@
     "mongodb": "^7.10.1",
     "mongoose": "^9.13.6",
     "multer": "^2.5.0",
-    "sharp": "^0.35.6"
+    "sharp": "^0.35.6",
+    "tsx": "^4.23.16"
   },
   "devDependencies": {
     "@types/cors": "^2.8.19",
     "@types/express": "^5.0.6",
     "@types/multer": "^2.3.0",
     "@types/node": "^26.6.12",
-    "tsx": "^4.23.16",
     "typescript": "^7.1.2"
   }
 }

@@ -53,9 +53,10 @@ export default function HeldOrders({outletId,claim,locked,draft,empty,clear,resu
         }catch{if(key===seq.current)setRows(null);}
     },[request]);
     useEffect(()=>{
-        void refresh();
+        seq.current++; // Invalidate any response from the previous outlet.
+        const initial=setTimeout(()=>void refresh(),0);
         const timer=setInterval(()=>{if(!document.hidden)void refresh();},30000);
-        return ()=>clearInterval(timer);
+        return ()=>{clearTimeout(initial);clearInterval(timer);};
     },[refresh]);
     useEffect(()=>{
         if(!claim)return;

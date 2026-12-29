@@ -1,3 +1,4 @@
+import mongoose from "mongoose";
 import {Router} from "express";
 import {requireBusinessAccess,type BusinessAccess} from "../middlewares/business.middleware";
 import {Employee} from "../models/Employee";
@@ -30,20 +31,30 @@ deliveries.post("/",requireBusinessAccess("OWNER","MANAGER"),async(req,res)=>{
         if(typeof b?.id!=="string"||! /^[a-f0-9-]{36}$/i.test(b.id)||!Number.isSafeInteger(b.version)||b.version<0)
             throw new DeliveryError("Invalid order reference or version.");
         const filter={...base,_id:b.id};
-        const order=await Order.findOne(filter).select("status dispatch").lean();
-        const prev:Dispatch|undefined=order?.dispatch;
-        if(!order||b.version!==(prev?.version??0)){stale();return;}
-        let driver;
-        if(b.op==="assign"||b.op==="send"){
-            const id=b.op==="assign"?b.employee:prev?.id;
-            if(typeof id!=="string"||!/^[a-f0-9]{24}$/i.test(id))throw new DeliveryError("Select an employee.");
-            const employee=await Employee.findOne({...scope,isActive:true,_id:id,...(b.op==="assign"?{role:"DELIVERY"}:{})}).select("name").lean();
-            if(!employee)throw new DeliveryError("Employee unavailable at this outlet.");
-            driver={id:String(employee._id),name:employee.name};
-        }
-        const dispatch=advanceDelivery(order.status,prev,b.op,b.note,userId,driver);
-        const result=await Order.updateOne({...filter,status:order.status,...(prev?{"dispatch.version":b.version}:{dispatch:{$exists:false}})},{$set:{dispatch}});
-        if(result.modifiedCount!==1){stale();return;}
+        const updated=await mongoose.connection.transaction(async session=>{
+            const order=await Order.findOne(filter).select("status dispatch").session(session).lean();
+            const prev:Dispatch|undefined=order?.dispatch;
+            if(!order||b.version!==(prev?.version??0))return false;
+            let driver;
+            if(b.op==="assign"||b.op==="send"){
+                const id=b.op==="assign"?b.employee:prev?.id;
+                if(typeof id!=="string"||!/^[a-f0-9]{24}$/i.test(id))throw new DeliveryError("Select an employee.");
+                // Lock the matching employee through commit so a simultaneous role
+                // change or deactivation cannot leave us dispatching from a stale read.
+                const employee=await Employee.findOneAndUpdate(
+                    {...scope,isActive:true,_id:id,role:"DELIVERY"},
+                    {$currentDate:{updatedAt:true}},{session,timestamps:false,returnDocument:"after"}
+                ).select("name").lean();
+                if(!employee)throw new DeliveryError("Reassign this order to active Delivery staff at this outlet.");
+                driver={id:String(employee._id),name:employee.name};
+            }
+            const dispatch=advanceDelivery(order.status,prev,b.op,b.note,userId,driver);
+            const result=await Order.updateOne({...filter,status:order.status,
+                ...(prev?{"dispatch.version":b.version}:{dispatch:{$exists:false}})},{$set:{dispatch}},{session});
+            if(!result.modifiedCount)throw new DeliveryError("Order changed. Refresh deliveries.");
+            return true;
+        });
+        if(!updated){stale();return;}
         res.json({outletId,id:b.id});
     }catch(e){
         const known=e instanceof DeliveryError;

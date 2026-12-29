@@ -12,6 +12,7 @@ const active=(r:Row)=>!["Delivered","Cancelled"].includes(stage(r));
 function Ticket({row:r,staff,save}:{row:Row;staff:Staff[];save:(v:object)=>void}){
     const [employee,pick]=useState(""),[note,edit]=useState("");
     const current=stage(r);
+    const eligible=staff.some(person=>person._id===r.dispatch?.id);
     function act(op:string){
         if((op==="complete"||op==="fail")&&!window.confirm((op==="complete"?"Confirm delivery":"Record failed delivery")+" for "+short(r._id)+"? Payment stays unchanged."))return;
         save({op,id:r._id,version:r.dispatch?.version??0,note,employee});
@@ -29,7 +30,8 @@ function Ticket({row:r,staff,save}:{row:Row;staff:Staff[];save:(v:object)=>void}
                 <button className={s.save} disabled={!employee||(current==="Assigned"&&employee===r.dispatch?.id)} onClick={()=>act("assign")}>{r.dispatch?"Reassign":"Assign"}</button>
             </div>}
             <label>Note · required for failure<input maxLength={240} value={note} onChange={e=>edit(e.target.value)}/></label>
-            {current==="Assigned"&&(r.status==="HANDED_OFF"?<button className={s.save} onClick={()=>act("send")}>Out for delivery</button>:<small>Complete handoff in Kitchen, then refresh here.</small>)}
+            {current==="Assigned"&&!eligible&&<p role="alert">Reassign to an active delivery employee before dispatch.</p>}
+            {current==="Assigned"&&eligible&&(r.status==="HANDED_OFF"?<button className={s.save} onClick={()=>act("send")}>Out for delivery</button>:<small>Complete handoff in Kitchen, then refresh here.</small>)}
             {current==="Out for delivery"&&<div className={s.actions}><button className={s.save} onClick={()=>act("complete")}>Mark delivered</button>
                 <button disabled={!note.trim()} onClick={()=>act("fail")}>Delivery failed</button></div>}
         </>}

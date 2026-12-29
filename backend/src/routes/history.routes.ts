@@ -1,4 +1,4 @@
-import {postCash} from "./register.routes";
+import {cashOpen,postCash,ShiftClosed} from "./register.routes";
 import {logQuery,cancellationLog,type LogOrder} from "../services/cancellationLog";
 import {refundRequest,applyRefund} from "../services/refunds";
 import {paidCancellation} from "../services/paidCancellation";
@@ -28,7 +28,7 @@ historyRoutes.get("/",async(req,res)=>{
         const rows=await Order.find({businessId,outletId,...query.where})
             .select((managers(role)?"cancellation.refunds ":"cancellation.refunds.amount cancellation.refunds.method cancellation.refunds.at cancellation.refunds.id cancellation.refunds.reason ")+"tableMoves payment.tableGroup __v cancellation.refundStatus cancellation.refundDue cancellation.previousStatus rounds kitchenHistory.ticketId editNo edits.reason edits.at edits.from edits.to createdAt paymentStatus status payment.parts payment.method payment.amount payment.at payment.received payment.change snapshot.lines snapshot.mode snapshot.table snapshot.rules snapshot.discount snapshot.subtotal snapshot.tax snapshot.deliveryPaise snapshot.payable cancellation.at cancellation.reason kitchenHistory.at kitchenHistory.status")
             .sort({createdAt:-1,_id:-1}).skip(query.page*20).limit(21).lean();
-        res.json({outletId,canCancel:managers(role),rows:rows.slice(0,20),more:rows.length>20});
+        res.json({outletId,cashOpen:await cashOpen({businessId,outletId}),canCancel:managers(role),rows:rows.slice(0,20),more:rows.length>20});
     }catch{res.status(500).json({message:"Could not load order history."});}
 });
 historyRoutes.post("/:id/cancel",async(req,res)=>{
@@ -83,7 +83,10 @@ historyRoutes.post("/:id/refund",async(req,res)=>{
             });
         if(result!==1){conflict();return;}
         res.json({outletId:access.outletId,orderId:request.filter._id,refundDue:cancellation.refundDue});
-    }catch{res.status(500).json({message:"Recording unconfirmed. Check history before trying again."});}
+    }catch(e){
+        if(e instanceof ShiftClosed){res.status(409).json({code:"SHIFT_CLOSED",message:e.message});return}
+        res.status(500).json({message:"Recording unconfirmed. Check history before trying again."});
+    }
 });
 
 historyRoutes.get("/cancellations",async(req,res)=>{

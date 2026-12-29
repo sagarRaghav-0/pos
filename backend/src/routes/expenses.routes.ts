@@ -46,9 +46,9 @@ expenseRoutes.get("/",async(req,res)=>{
             const {ledger,revision,drawerRows}=await load(a,month,session);
             const tags=await Tags.findById(branch(a)).session(session).lean();
             const scope={businessId:a.businessId,outletId:a.outletId};
-            const people=await Employee.find(scope).session(session).select("isActive").lean();
+            const people=await Employee.find(scope).session(session).select("isActive createdAt").lean();
             const docs=await Books.find(scope).session(session).select("book.months."+month).lean();
-            const payroll=labour(month,people.map(p=>({active:p.isActive,book:docs.find(d=>d._id===scope.businessId+":"+scope.outletId+":"+p._id)?.book})));
+            const payroll=labour(month,people.map(p=>({active:p.isActive,createdAt:p.createdAt,book:docs.find(d=>d._id===scope.businessId+":"+scope.outletId+":"+p._id)?.book})));
             return {month,asOf,end,revision,outletId:a.outletId,payroll,categories:[...new Set([...defaults,...(tags?.names??[])])],
                 exclusions,...summarize(ledger,drawerRows,asOf)};
         });

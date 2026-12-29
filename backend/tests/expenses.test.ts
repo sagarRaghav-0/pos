@@ -95,3 +95,19 @@ test("all blockers reported without inventing causes",()=>{
     A.equal(blockers({...costs,pending:1,payroll:{...costs.payroll,missing:2}},{...food,waste:{unknown:1,known:0},prepared:{known:0,unknown:2,missing:1}}).length,5);
     A.equal(knownBalance(costs),null);
 });
+
+test("new staff do not block prior profit, using IST for the first month",()=>{
+    const active={active:true,createdAt:new Date("2026-11-30T18:30:00Z")};
+    A.equal(labour("2026-11",[active]).missing,0);
+    A.equal(labour("2026-12",[active]).missing,1);
+    A.equal(labour("2026-11",[{...active,createdAt:new Date(+active.createdAt-1)}]).missing,1);
+    A.equal(labour("2026-11",[{active:true}]).missing,1);
+});
+test("backfilled attendance and salary settings take precedence over the profile date",()=>{
+    const active={active:true,createdAt:new Date("2026-12-29T12:00:00Z")};
+    const month="2026-11";
+    const days={"2026-11-01":{kind:"Work" as const,ot:0}};
+    A.equal(labour(month,[{...active,book:{changes:[],months:{[month]:{days}}}}]).missing,1);
+    const settings={salary:500000,rate:0,advance:0,deduction:0,note:"test"};
+    A.equal(labour(month,[{...active,book:{changes:[],months:{[month]:{days,settings}}}}]).cost,500000);
+});

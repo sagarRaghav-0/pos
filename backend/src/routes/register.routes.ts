@@ -12,23 +12,33 @@ const closing=new Schema({_id:String,drawer:String,closed:Date,shift:Schema.Type
 closing.index({drawer:1,closed:-1});
 export const Archive=mongoose.model("CafeClosing",closing);
 
-// A write to the same outlet document serializes cash events with opening and closing.
+export class ShiftClosed extends Error {
+    constructor(){super("Open a shift in POS / Billing → Cash register before recording cash.")}
+}
+function openDrawer(a:Scope){
+    return {_id:key(a),active:{$ne:null},"active.closed":null};
+}
+export async function cashOpen(a:Scope){
+    return !!await Drawer.exists(openDrawer(a));
+}
+
+// The drawer and order must commit together. Closing a shift writes the same
+// document, so a concurrent close forces a retry against the latest drawer.
 export async function postCash<T>(a:Scope,field:"cash"|"refunds",amount:number,
     work:(session:ClientSession|null)=>Promise<T>):Promise<T>{
-    if(!amount)return work(null);
+    if(amount===0)return work(null);
     if(!Number.isSafeInteger(amount)||amount<0)throw Error("Invalid cash event");
     return mongoose.connection.transaction(async session=>{
+        const row=await Drawer.findOne(openDrawer(a)).session(session).lean();
+        if(!row?.active)throw new ShiftClosed();
         const result=await work(session);
         if(result){
-            const row=await Drawer.findOneAndUpdate({_id:key(a)},{$inc:{rev:1},$setOnInsert:{active:null}},
-                {upsert:true,returnDocument:"after",session}).lean();
-            if(!row)throw Error("Drawer unavailable");
-            if(row.active){
-                const shift:Shift=row.active;
-                shift[field]+=amount;
-                summary(shift);
-                await Drawer.updateOne({_id:key(a)},{$set:{active:shift}},{session});
-            }
+            const shift:Shift=row.active;
+            shift[field]+=amount;
+            summary(shift);
+            const update=await Drawer.updateOne({...openDrawer(a),rev:row.rev},
+                {$set:{active:shift},$inc:{rev:1}},{session});
+            if(update.modifiedCount!==1)throw new ShiftClosed();
         }
         return result;
     });

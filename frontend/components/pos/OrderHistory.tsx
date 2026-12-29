@@ -25,6 +25,7 @@ export default function OrderHistory({menu,outletId,outletName}:{menu:Menu;outle
     const [more,setMore]=useState(false);
     const [rows,setRows]=useState<Row[]>([]);
     const [row,select]=useState<Row|null>(null);
+    const [cashOpen,setCashOpen]=useState(false);
     const [allowed,allow]=useState(false);
     const [busy,setBusy]=useState(false);
     const [notice,setNotice]=useState("");
@@ -54,7 +55,7 @@ export default function OrderHistory({menu,outletId,outletName}:{menu:Menu;outle
         try{
             const data=await request("?"+new URLSearchParams({...q,page:String(n)}));
             if(!Array.isArray(data.rows))throw Error("Unexpected order history.");
-            setRows(data.rows);setMore(data.more===true);allow(data.canCancel===true);
+            setRows(data.rows);setMore(data.more===true);allow(data.canCancel===true);setCashOpen(data.cashOpen===true);
         }catch(e){setError(e instanceof Error?e.message:"Could not load history.");}
         finally{setBusy(false);}
     }
@@ -142,7 +143,9 @@ export default function OrderHistory({menu,outletId,outletName}:{menu:Menu;outle
                                     const left=part.amount-returned;
                                     return left>0?<div key={part.method} className="my-2">
                                         {row.payment?.method==="Split"&&<small>{part.method} balance · {amount(left)}</small>}
-                                        <RefundForm due={left} method={part.method} record={(n,note)=>recordRefund(n,note,part.method)}/>
+                                        {part.method==="Cash"&&!cashOpen?
+                                            <p role="status">Open a shift in Cash register and refresh order history before returning cash.</p>:
+                                            <RefundForm due={left} method={part.method} record={(n,note)=>recordRefund(n,note,part.method)}/>}
                                     </div>:null;
                                 })}
                         </>}

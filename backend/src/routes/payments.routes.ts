@@ -1,4 +1,4 @@
-import {postCash} from "./register.routes";
+import {cashOpen,postCash,ShiftClosed} from "./register.routes";
 import {cashPart} from "../services/register";
 import { editVersion } from "../services/orderEdit";
 import { Router } from "express";
@@ -29,7 +29,7 @@ paymentRoutes.get("/",async(req,res)=>{
     try{
         const rows=await Order.find({businessId,outletId,paymentStatus:state,status:{$in:state==="PAID"?[...stages,"CANCELLED"]:stages}})
             .select(fields).sort({createdAt:-1,_id:-1}).skip(page*20).limit(21).lean();
-        res.json({outletId,rows:rows.slice(0,20),more:rows.length>20});
+        res.json({outletId,cashOpen:await cashOpen({businessId,outletId}),rows:rows.slice(0,20),more:rows.length>20});
     }catch{res.status(500).json({message:"Unable to load orders."});}
 });
 paymentRoutes.post("/:id",async(req,res)=>{
@@ -53,5 +53,8 @@ paymentRoutes.post("/:id",async(req,res)=>{
             {returnDocument:"after",session}).select(fields).lean());
         if(!row){res.status(409).json({message:"Order changed. Check Receipts before retrying."});return;}
         res.json({outletId,row});
-    }catch{res.status(500).json({message:"Payment status unknown. Check Receipts before retrying."});}
+    }catch(e){
+        if(e instanceof ShiftClosed){res.status(409).json({code:"SHIFT_CLOSED",message:e.message});return}
+        res.status(500).json({message:"Payment status unknown. Check Receipts before retrying."});
+    }
 });

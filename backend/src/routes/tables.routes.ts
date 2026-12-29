@@ -3,7 +3,7 @@ import mongoose,{type ClientSession} from "mongoose";
 import {randomUUID} from "node:crypto";
 import {requireBusinessAccess,type BusinessAccess} from "../middlewares/business.middleware";
 import {Order} from "./saveOrder";
-import {postCash} from "./register.routes";
+import {cashOpen,postCash,ShiftClosed} from "./register.routes";
 import {Floor,floorKey,lockFloor,openTables} from "./tableLock";
 import {board,layout,plan,defaultTables,tableKey,type Seating} from "../services/tables";
 import {BillError} from "../services/quote";
@@ -31,7 +31,7 @@ tablesRoutes.get("/",async(req,res)=>{
             const names=floor?.names??defaultTables;
             return {names,rev:floor?.rev??0,tables:board(names,await orders(a,session))};
         });
-        res.json({...data,manager:manager(a),outletId:a.outletId});
+        res.json({...data,cashOpen:await cashOpen(a),manager:manager(a),outletId:a.outletId});
     }catch{res.status(500).json({message:"Unable to load tables."})}
 });
 tablesRoutes.post("/",async(req,res)=>{
@@ -82,6 +82,7 @@ tablesRoutes.post("/",async(req,res)=>{
         }else await mongoose.connection.transaction(apply);
         res.json({outletId:a.outletId,group});
     }catch(e){
+        if(e instanceof ShiftClosed){res.status(409).json({code:"SHIFT_CLOSED",message:e.message});return}
         if(e instanceof BillError){res.status(409).json({message:e.message});return}
         res.status(500).json({message:"Save unconfirmed. Check order history before retrying."});
     }

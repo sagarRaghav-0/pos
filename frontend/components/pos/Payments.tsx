@@ -55,6 +55,7 @@ export function splitSummary(values:typeof blank,due:number){
     const invalid=parts.some(x=>!Number.isSafeInteger(x.amount)||x.amount<=0);
     return {parts,left,invalid,valid:!invalid&&parts.length>=2&&left===0};
 }
+class ShiftClosed extends Error {}
 export default function Payments({outletId,outletName}:{outletId:string;outletName:string}){
     const {getToken}=useAuth();
     const dialog=useRef<HTMLDialogElement>(null);
@@ -67,12 +68,14 @@ export default function Payments({outletId,outletName}:{outletId:string;outletNa
     const [busy,setBusy]=useState(false);
     const [error,setError]=useState("");
     const [method,setMethod]=useState("Cash");
+    const [cashOpen,setCashOpen]=useState(false);
     const [cash,setCash]=useState("");
     const [confirming,confirm]=useState(false);
     const due=order?.snapshot.payable??0;
     const received=method==="Cash"?(/^\d+(?:\.\d{1,2})?$/.test(cash)?Math.round(Number(cash)*100):NaN):due;
     const [values,setValues]=useState(blank);
     const split=splitSummary(values,due);
+    const blocked=!cashOpen&&due>0&&(method==="Cash"||(method==="Split"&&values.Cash!==""));
     const valid=method==="Split"?split.valid:Number.isSafeInteger(received)&&received>=due&&(due>0||received===0);
     async function request(path:string,body?:object){
         const token=await getToken();
@@ -83,6 +86,7 @@ export default function Payments({outletId,outletName}:{outletId:string;outletNa
             body:body?JSON.stringify(body):undefined
         });
         const data=await r.json();
+        if(r.status===409&&data?.code==="SHIFT_CLOSED")throw new ShiftClosed(data.message);
         if(!r.ok||data.outletId!==outletId)throw Error();
         return data;
     }
@@ -91,19 +95,26 @@ export default function Payments({outletId,outletName}:{outletId:string;outletNa
         try{
             const result=await request("?state="+(history?"PAID":"UNPAID")+"&page="+n);
             if(!Array.isArray(result.rows))throw Error();
-            setRows(result.rows);setMore(result.more);
+            setCashOpen(result.cashOpen===true);setRows(result.rows);setMore(result.more);
         }catch{setError("Could not load orders. Refresh to try again.");}
         finally{setBusy(false);}
     }
     async function save(){
-        if(!order||busy||!valid||!confirming)return;
+        if(!order||busy||blocked||!valid||!confirming)return;
         setBusy(true);
         try{
             const {row}=await request("/"+order._id,{editNo:order.editNo??0,expected:due,method,...(method==="Split"?{parts:split.parts}:{received})});
             if(row?._id!==order._id||row.paymentStatus!=="PAID"||!row.payment)throw Error();
             select(row);setPaid(true);setPage(0);setOriginal(row._id);
             void printBill(outletId,outletName,getToken,row._id,"auto",setError).then(opened=>{if(opened)setOriginal("")});
-        }catch{select(null);setRows([]);setMore(false);setError("Payment unconfirmed. Check Receipts before collecting or retrying.");}
+        }catch(e){
+            if(e instanceof ShiftClosed){
+                setCashOpen(false);setValues(blank);
+                setError(e.message+" Payment was not saved. Check the cash already received before retrying.");
+            }else{
+                select(null);setRows([]);setMore(false);setError("Payment unconfirmed. Check Receipts before collecting or retrying.");
+            }
+        }
         finally{setBusy(false);confirm(false);}
     }
     return <>
@@ -120,13 +131,14 @@ export default function Payments({outletId,outletName}:{outletId:string;outletNa
                 <pre>{bill(order,outletName)}</pre>
                 {order.paymentStatus==="UNPAID"&&<button onClick={()=>printBill(outletId,outletName,getToken,order._id,"bill",setError)}>Preview unpaid bill</button>}
                 {order.paymentStatus==="PAID"?<button className={s.primary} onClick={()=>printBill(outletId,outletName,getToken,order._id,original===order._id?"bill":"copy",setError).then(opened=>{if(opened)setOriginal("")})}>{original===order._id?"Preview receipt":"Reprint receipt"}</button>:<>
+                    {!cashOpen&&due>0&&<p role="status">Cash is unavailable. Open a shift in Cash register, then refresh payments. UPI and card are available.</p>}
                     <nav>{[...channels,"Split"].map(m=><button key={m} aria-pressed={method===m}
-                        disabled={confirming||(!due&&m!=="Cash")} onClick={()=>setMethod(m)}>{m}</button>)}</nav>
+                        disabled={confirming||(m==="Cash"&&due>0&&!cashOpen)||(!due&&m!=="Cash")} onClick={()=>setMethod(m)}>{m}</button>)}</nav>
                     {method==="Split"?<section>
                         <strong>Split {rs(due)}</strong>
                         <small>Enter exact amounts for two or three methods. Leave unused fields blank. Give any cash change separately.</small>
                         {channels.map(m=><label key={m}>{m} (₹)
-                            <input disabled={confirming} inputMode="decimal" placeholder="0.00" value={values[m]}
+                            <input disabled={confirming||(m==="Cash"&&!cashOpen)} inputMode="decimal" placeholder="0.00" value={values[m]}
                                 onChange={e=>setValues({...values,[m]:e.target.value})}/>
                         </label>)}
                         <p aria-live="polite">{split.invalid?"Use positive amounts with up to two decimal places.":
@@ -134,13 +146,13 @@ export default function Payments({outletId,outletName}:{outletId:string;outletNa
                             split.valid?"Balanced · "+rs(due):"Choose at least two methods."}</p>
                         <small>Verify each payment before confirming. This records all amounts together and does not process transactions.</small>
                     </section>:method==="Cash"?<label>Cash received (₹)
-                        <input disabled={confirming} value={cash} inputMode="decimal" onChange={e=>setCash(e.target.value)}/>
+                        <input disabled={confirming||blocked} value={cash} inputMode="decimal" onChange={e=>setCash(e.target.value)}/>
                         {valid?"Change due "+rs(received-due):"Enter at least "+rs(due)+" with up to two decimal places."}
                     </label>:<p>Verify the {method} payment on your merchant device first. This only records the payment.</p>}
                     {confirming?<><p>Confirm you received {rs(received)} by {method} for {refNo(order)}.</p>
                         <button className={s.primary} onClick={save}>Confirm payment · {rs(due)}</button>
                         <button onClick={()=>confirm(false)}>Go back</button></>:
-                        <button className={s.primary} disabled={!valid} onClick={()=>confirm(true)}>Review payment</button>}
+                        <button className={s.primary} disabled={blocked||!valid} onClick={()=>confirm(true)}>Review payment</button>}
                 </>}
             </>:<>
                 {!rows.length&&!error&&<p>{paid?"No receipts here.":"No unpaid orders here."}</p>}

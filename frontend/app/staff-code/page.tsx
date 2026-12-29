@@ -1,5 +1,6 @@
 "use client";
 import {useAuth,UserButton} from "@clerk/nextjs";
+import Link from "next/link";
 import {useState} from "react";
 import {staffApi} from "../../lib/staffApi";
 
@@ -29,7 +30,7 @@ export default function StaffCode(){
             {error&&<p role="alert">{error}</p>}
             <button disabled={busy||!userId} onClick={generate} className="w-full rounded-xl p-3 bg-[#c32222] text-white font-bold">{busy?"Creating…":"Generate staff code"}</button>
             <p>Once your owner saves your assignment, continue to your outlets.</p>
-            <button className="underline font-bold" onClick={()=>window.location.assign("/")}>Continue to my outlets →</button>
+            <Link className="underline font-bold" prefetch={false} href="/">Continue to my outlets →</Link>
         </section>
     </main>
 }

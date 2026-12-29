@@ -7,7 +7,7 @@ import t from "./Tables.module.css";
 type Row={_id:string;createdAt:string;status:string;snapshot:{payable:number;lines:{
     quantity:number;name:string;variant:{name:string};extras?:{name:string;portions:number}[]}[]}};
 type Table={name:string;version:string;total:number;rows:Row[]};
-type Data={outletId:string;manager:boolean;names:string[];rev:number;tables:Table[]};
+type Data={cashOpen:boolean;outletId:string;manager:boolean;names:string[];rev:number;tables:Table[]};
 type Props={outletId:string;outletName:string;blocked:boolean;choose:(name:string)=>void};
 const money=(n:number)=>"₹"+(n/100).toFixed(2);
 function duration(at:string,now:number){
@@ -92,7 +92,8 @@ export default function Tables({outletId,outletName,blocked,choose}:Props){
                     Review {to.rows.length?"merge":"move"}</button>}
                 <label>Record one payment for all bills
                     <select value={method} onChange={e=>pay(e.target.value)}><option value="">Choose method</option>
-                        <option>Cash</option><option>UPI</option><option>Card</option></select></label>
+                        <option disabled={!data?.cashOpen}>Cash</option><option>UPI</option><option>Card</option></select></label>
+                {!data?.cashOpen&&<p role="status">Open a shift in Cash register and refresh tables to accept cash.</p>}
                 <small>Only record money already received. Use Payments &amp; receipts for change, split payments or individual bills.</small>
                 {method&&<button className={s.primary} onClick={()=>setReview({
                     text:"Record "+money(current.total)+" already received by "+method+" for table "+selected+" · "+current.rows.length+" order(s). This releases the table.",

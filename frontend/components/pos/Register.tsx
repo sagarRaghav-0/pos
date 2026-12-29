@@ -74,7 +74,7 @@ export default function Register({outletId,outletName}:{outletId:string;outletNa
             {!kind||!data?<button disabled={busy} onClick={()=>load(day)}>Refresh</button>:null}
             {data&&<>
                 {!data.canEdit?<p>Another cashier has the drawer open. Cash activity counts toward their shift.</p>:
-                    active?<><h3>Active shift</h3><Breakdown x={active}/></>:<p>No open shift. Cash payments and refunds made while closed stay outside shift reports. Open before taking cash.</p>}
+                    active?<><h3>Active shift</h3><Breakdown x={active}/></>:<p>Open a shift before taking cash or returning cash to a customer. UPI and card payments can still be recorded.</p>}
                 {data.canEdit&&!kind&&<nav>{(active?["in","expense","drop","close"]:["open"]).map(k=>
                     <button key={k} disabled={busy} onClick={()=>reset(k)}>{labels[k]}</button>)}</nav>}
                 {kind?<fieldset disabled={busy} className={r.summary}><h3>{labels[kind]}</h3>

@@ -82,12 +82,16 @@ export function summarize(ledger:Ledger,drawer:Entry[],asOf:string){
     ensure(Number.isSafeInteger(total)&&Number.isSafeInteger(upcoming),"Expense total too large.");
     return {items,total,pending,upcoming,groups:Array.from(groups).sort((a,b)=>b[1]-a[1])};
 }
-export function labour(month:string,staff:{active:boolean,book?:Book}[]){
+export function labour(month:string,staff:{active:boolean,createdAt?:Date,book?:Book}[]){
     let cost=0,missing=0,drafts=0,count=0;
     for(const person of staff){
         const row=person.book?.months?.[month];
         if(!row?.settings){
-            if(person.active||(row&&Object.keys(row.days).length))missing++;
+            // Earlier payroll records take precedence over the directory creation date.
+            const joined=person.createdAt?.getTime();
+            const predatesProfile=joined!==undefined&&Number.isFinite(joined)&&month<today(joined).slice(0,7);
+            const recorded=Object.values(row?.days??{}).some(day=>day.kind!=="Outside employment");
+            if((person.active&&!predatesProfile)||recorded)missing++;
             continue;
         }
         const pay=totals(month,row).pay!;
